@@ -1,0 +1,51 @@
+# ============================================
+# EletroArte — Proteção de Dados e Artefatos
+# ============================================
+
+# === DADOS SENSÍVEIS (LGPD) ===
+# Banco SQLite com dados de clientes e orçamentos
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Logs operacionais (podem conter dados de negócio)
+error.log
+*.log
+
+# === PYTHON / DESKTOP ===
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+*.pyd
+*.egg-info/
+*.egg
+dist/
+build/
+*.spec.bak
+
+# === NEXT.JS / WEB ===
+web/node_modules/
+web/.next/
+web/out/
+web/.env.local
+web/.env*.local
+
+# === ENVIRONMENT / SECRETS ===
+.env
+.env.local
+.env*.local
+
+# === OS / IDE ===
+.DS_Store
+Thumbs.db
+*.lnk
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# === OBSIDIAN (caso a pasta esteja no vault) ===
+.obsidian/
