@@ -86,7 +86,7 @@ class AppOrcamento(ctk.CTk):
         
         self.entrada_pesquisa = ctk.CTkEntry(self.frame_busca_destaque, placeholder_text="Digite o nome do item...", width=450, height=40, font=self.font_entry,
                                                  fg_color="#1e293b", text_color="#e2e8f0", placeholder_text_color="#94a3b8",
-                                                 border_color="#3b82f6", border_width=2)
+                                                 border_color="#D4A017", border_width=2)
         self.entrada_pesquisa.pack(pady=(5, 4), padx=15, fill="x")
         self.entrada_pesquisa.bind("<KeyRelease>", self._ao_digitar_pesquisa)
         
@@ -101,7 +101,7 @@ class AppOrcamento(ctk.CTk):
         self.lbl_adicao_ref.pack(pady=(8, 0))
         self.entrada_desc = ctk.CTkEntry(self.frame_detalhes_destaque, placeholder_text="Descrição completa", width=450, height=38, font=self.font_entry,
                                            fg_color="#2d1b1b", text_color="#e2e8f0", placeholder_text_color="#94a3b8",
-                                           border_color="#ef4444", border_width=2)
+                                           border_color="#CD7F32", border_width=2)
         self.entrada_desc.pack(pady=3, padx=15, fill="x")
         self.entrada_tipo = ctk.CTkComboBox(self.frame_detalhes_destaque, values=["Serviço (Mão de Obra)", "Material (Produto)"], width=450, height=38, font=self.font_entry)
         self.entrada_tipo.pack(pady=3, padx=15, fill="x")

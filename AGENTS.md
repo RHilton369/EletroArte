@@ -88,8 +88,8 @@ Este documento atua como o registro oficial das intervenções arquiteturais e m
 ### 16. Estilização Visual dos Campos de Pesquisa e Descrição (GUI Desktop)
 - **Problema:** Os campos `entrada_pesquisa` ("Digite o nome do item...") e `entrada_desc` ("Descrição completa") na aba "Elaborar Orçamento" ficavam quase invisíveis contra o fundo escuro, sem bordas ou contraste visual, dificultando a identificação dos campos de entrada pelo usuário.
 - **Solução Técnica:**
-  1. **Campo de Pesquisa (`entrada_pesquisa`):** Adicionado `fg_color="#1e293b"` (fundo azul escuro suave), `text_color="#e2e8f0"`, `placeholder_text_color="#94a3b8"`, `border_color="#3b82f6"` (borda azul vibrante) e `border_width=2`.
-  2. **Campo de Descrição (`entrada_desc`):** Adicionado `fg_color="#2d1b1b"` (fundo vermelho escuro suave, harmonizado com o frame de detalhes), `text_color="#e2e8f0"`, `placeholder_text_color="#94a3b8"`, `border_color="#ef4444"` (borda vermelha) e `border_width=2`.
+  1. **Campo de Pesquisa (`entrada_pesquisa`):** Adicionado `fg_color="#1e293b"` (fundo azul escuro suave), `text_color="#e2e8f0"`, `placeholder_text_color="#94a3b8"`, `border_color="#D4A017"` (borda dourada) e `border_width=2`.
+  2. **Campo de Descrição (`entrada_desc`):** Adicionado `fg_color="#2d1b1b"` (fundo vermelho escuro suave, harmonizado com o frame de detalhes), `text_color="#e2e8f0"`, `placeholder_text_color="#94a3b8"`, `border_color="#CD7F32"` (borda cobre) e `border_width=2`.
 - **Nota Crítica:** Estas propriedades visuais são essenciais para a UX. **NÃO devem ser removidas** em refatorações futuras.
 
 ---
