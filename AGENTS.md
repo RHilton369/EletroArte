@@ -1,0 +1,119 @@
+# EletroArte - Guia de Conduta Técnica e Log de Auditoria
+
+Este documento atua como o registro oficial das intervenções arquiteturais e manutenções do sistema **EletroArte**. Ele garante que o desenvolvimento contínuo mantenha a conformidade com as regras de *Clean Code*, tipagem e documentação profissional.
+
+---
+
+## 🚀 Últimas Entregas e Correções (Atual)
+
+### 1. Correção Visual do Gerador de PDF (jsPDF)
+- **Problema:** A tabela de orçamento estava gerando tarjas totalmente pretas nas áreas de cabeçalho ("ITEM", "DESCRIÇÃO") e rodapé financeiro ("DESCONTO", "ACRÉSCIMO").
+- **Solução Técnica:** Diagnosticado um bug obscuro no motor do `jsPDF` onde o método `pdf.text()` sobrescrevia o estado interno de cor (`fillColor`) usando a cor do texto (preto). Adicionadas chamadas explícitas de `pdf.setFillColor()` antes da renderização de cada retângulo para forçar a pintura em azul claro (RGB 186, 213, 234 e RGB 225, 235, 245).
+- **Ajuste de Tipografia:** Removido o peso `bold` forçado nos títulos das tabelas para um visual mais limpo (`normal`), conforme exigido pelo design.
+
+### 2. Refinamento de Layout (Logomarca)
+- **Ajuste de Coordenadas:** A logomarca da EletroArte no cabeçalho do PDF foi reposicionada no eixo vertical (Y) para ficar **100% centralizada**. A margem superior de 2mm foi equalizada para ~6mm, balanceando a distribuição espacial da imagem (agora renderizada em Y=16).
+
+### 3. Importação do Banco de Dados Legado (SQLite -> Supabase)
+- **Migração do Histórico:** Desenvolvida e executada uma rotina de extração via Python para ler o banco local antigo (`orcamentos.db` do sistema Desktop).
+- **Sincronização Nuvem:** O orçamento legado do cliente "WASHINGTON" (ID original 11) foi importado com sucesso para a arquitetura Web moderna (Supabase), populando tanto os dados mestres quanto a relação exata dos seus 23 itens orçados. O sistema Web agora é capaz de ler e gerar o PDF do histórico sem perdas.
+
+### 4. Sincronização Faltante do Catálogo de Itens
+- **Problema Diagnósticado:** Durante a criação de orçamentos no sistema Desktop legado (ex: Orçamento do "WASHINGTON"), vários itens e ambientes (como "SALA REUNIÃO", "INSTALAÇÕES ELÉTRICAS", etc.) foram digitados livremente pelo usuário e gravados no orçamento, mas **nunca** haviam sido cadastrados na tabela oficial do catálogo (`catalogo_itens`). 
+- **Solução Técnica (Reparação):** Desenvolvido e executado um script (`fix_catalogo.js`) que cruzou todos os itens órfãos vinculados aos orçamentos importados e que não constavam no Catálogo Mestre. Um total de 17 itens únicos foram identificados e injetados de forma limpa na tabela `catalogo_itens` do Supabase, garantindo que o catálogo online agora possua 100% do acervo utilizado no histórico.
+### 5. Melhorias de UX no Formulário Desktop (Orçamento)
+- **Autocomplete Inteligente:** Inserido um sistema dinâmico e responsivo (`<KeyRelease>`) no ComboBox de "Orçamento Avulso", permitindo que o usuário digite o nome do cliente e a lista seja filtrada em tempo real diretamente do banco de dados (recurso vital para base extensa de clientes).
+- **Ajustes de Layout Responsivo:** Refinamento dos paddings e tamanho do scroll do painel esquerdo da tela "Elaborar Orçamento". A interface sofria corte nos últimos botões em resoluções de tela reduzidas. Foi ajustado um "meio termo" ideal de redimensionamento em `app.py` que não esmaga os campos e torna todos os itens plenamente visíveis na tela.
+### 6. Inserção Direcionada em Ambientes e Reordenação de Itens (GUI Desktop & Web)
+- **Problema:** A interface de elaboração de orçamentos não permitia adicionar itens a um ambiente específico que não fosse o último criado. Se o usuário tivesse múltiplos ambientes na lista (ex: "BANHO LAURINHA" no início e "QUARTO 02" no final), novos itens eram sempre adicionados após o último grupo ("QUARTO 02").
+- **Solução Técnica:**
+  1. Implementada a funcionalidade de **Ambiente Ativo para Inserção** em `app.py` (Tkinter) e `orcamentos/page.tsx` (React/Next.js). Cada ambiente no carrinho agora possui um botão `🎯 Inserir Aqui` (que muda para `🎯 Ativo` em verde quando ativado). O ambiente ativo é destacado com fundo azul marinho vibrante e marcado com um ícone `📌`. A lógica de inserção direciona os novos itens do formulário diretamente para o final do grupo do ambiente ativo.
+  2. Implementada a funcionalidade de **Reordenação Flexível** com os botões `▲` (subir) e `▼` (descer) em todos os itens e cabeçalhos de ambientes em ambas as plataformas, permitindo o reposicionamento livre na lista e o recálculo automático dos totais financeiros.
+
+### 7. Ajuste e Harmonização do Layout da Elaboração de Orçamentos (GUI Desktop)
+- **Problema:** A lista de itens pesquisados no catálogo (`scroll_pesquisa`) estava desalinhada lateralmente (mais estreita) e com altura reduzida, limitando a visualização rápida dos resultados. A seção de "Detalhes do Item" ficava muito próxima da caixa de busca, poluindo a fluidez do layout vertical.
+- **Solução Técnica:**
+  - Aumentada a largura do frame de rolagem de busca (`scroll_pesquisa`) de `430` para `450` (e consequentemente os inputs e comboboxes da lateral esquerda para `450`), alinhando-os perfeitamente com a entrada de cliente superior.
+  - Aumentada a altura do frame de busca de `280` para `300` e otimizada a altura de cada linha de resultado para `28px` (com `pady=1`), permitindo exibir exatamente **10 itens simultâneos** no campo de visão sem necessidade de rolagem.
+  - Ajustado o espaçamento superior de "Detalhes do Item" para `pady=(22, 10)`, criando um respiro e separação visual clara entre o catálogo e o formulário de entrada sem comprometer a altura vertical em telas menores.
+  - Reduzidos estrategicamente os paddings verticais internos dos inputs e botões secundários para evitar o estouro de tela em resoluções mínimas suportadas (1150x720).
+  - **Correção do Clique de Autocompletar (CustomTkinter Bug):** Corrigido um bug de interceptação de cliques do CustomTkinter 5.x onde cliques diretamente em cima das letras do texto de resultados da busca rápida não disparavam o autocompletar. Vinculou-se o evento `<Button-1>` (clique) e os eventos de hover (`<Enter>`/`<Leave>`) tanto ao objeto `CTkLabel` quanto ao seu componente clássico `_label` interno do tkinter.
+
+### 8. Migração de Banco de Dados (Supabase -> Oracle Cloud Infrastructure)
+- **Motivo:** O banco gratuito hospedado no Supabase estava sofrendo pausas automáticas e apresentando indisponibilidade de DNS por inatividade. O cliente optou por utilizar a infraestrutura da Oracle Cloud (OCI).
+- **Solução Técnica:**
+  1. Removida a SDK do Supabase e todas as suas dependências do projeto.
+  2. Implementada nova camada de dados em `database.py` utilizando o driver oficial `oracledb` em modo Thin (mais leve e rápido, sem dependência do Oracle Client local).
+  3. Criado o arquivo de parametrização local `db_config.json` para que o usuário insira suas credenciais e string de conexão (DSN) da Oracle Cloud sem necessidade de modificar código fonte.
+  4. Desenvolvida rotina de DDL automática `criar_tabelas_se_nao_existirem()` no banco Oracle utilizando mapeamento compatível (como `GENERATED BY DEFAULT AS IDENTITY`).
+  5. Mapeadas as saídas do banco Oracle para dicionários Python chave-valor (via `rowfactory`) para manter 100% de compatibilidade com a interface gráfica `app.py`.
+  6. Otimizado o script PyInstaller `EletroArte.spec` para reduzir o tamanho final do executável compilado.
+
+### 9. Responsividade do Autocomplete de Clientes (GUI Desktop)
+- **Problema:** Ao pesquisar por um cliente no campo combobox de elaboração de orçamentos, a interface apresentava instabilidade e travamentos de foco no teclado no Windows. A cada caractere digitado, o dropdown do CustomTkinter tentava se reconstruir de forma síncrona e capturava o foco, impossibilitando a digitação contínua e fluida.
+- **Solução Técnica:** 
+  1. Implementada a técnica de **Debouncing (300ms)** no evento `<KeyRelease>` para aguardar a pausa na digitação do usuário antes de realizar a filtragem e renderização do menu.
+  2. Substituído o fechamento destrutivo (`.destroy()`) e nulidade do objeto pelo fechamento seguro via `.unpost()`. A destruição do widget do menu quebrava as referências internas do CTkComboBox (`AttributeError`), impedindo a reabertura do dropdown nas chamadas de tecla subsequentes.
+  3. Adicionada a devolução assíncrona de foco (`self.after(50, self._devolver_foco_cliente)`) após a chamada de abertura do dropdown, garantindo que o gerenciador de janelas do Windows registre o foco no campo de texto ativo e permita digitação ininterrupta.
+  4. Corrigida a rotina `limpar_sessao` para forçar o recarregamento completo dos clientes no combobox após o fechamento do orçamento atual.
+
+### 10. Campo de Pesquisa Dinâmica na Aba de Clientes (GUI Desktop & Web)
+- **Problema:** A aba de Clientes listava todos os registros cadastrados de forma estática. Com o crescimento da base de dados, localizar um cliente para edição ou consulta tornava-se lento e ineficiente devido à falta de filtragem.
+- **Solução Técnica:**
+  1. **Desktop:** Inserido um campo `ctk.CTkEntry` na aba de Clientes do Tkinter, logo acima da listagem. Vinculou-se o evento `<KeyRelease>` com debounce de 300ms (`_agendar_busca_clientes`) para evitar chamadas excessivas durante a digitação. O método `_recarregar_tela_clientes` foi estendido para aceitar um parâmetro opcional de filtro e reduzir a listagem local em memória buscando por partes do Nome ou Telefone.
+  2. **Web:** Adicionado o estado React `busca` em `clientes/page.tsx` com um campo de input. O render do componente foi otimizado para computar `clientesFiltrados` em tempo de render, garantindo filtro dinâmico instantâneo na UI web sem necessidade de requisições adicionais à API.
+
+### 11. Alinhamento e Dimensionamento do Campo de Busca de Clientes (GUI Desktop)
+- **Problema:** O campo de busca rápida de clientes na aba "Clientes" ocupava a largura inteira do painel (`fill="x"`), o que destoava do visual centralizado e equilibrado do campo correspondente na aba "Catálogo".
+- **Solução Técnica:** O campo de pesquisa de clientes em `app.py` foi ajustado para `width=400` e `height=40` e empacotado usando `anchor="center"` (removendo o `fill="x"`), alinhando-o perfeitamente ao estilo centralizado adotado no Catálogo de Preços.
+
+### 12. Gestão de Status e Forma de Pagamento no Histórico (GUI Desktop & OCI)
+- **Problema:** O histórico de orçamentos listava registros de forma estática, sem controle sobre a situação comercial (ex: se o cliente aprovou o orçamento) ou a forma de pagamento combinada, dificultando a gestão financeira.
+- **Solução Técnica:**
+  1. **Banco de Dados (OCI):** Estendida a tabela `historico_orcamentos` com as colunas `situacao` (padrão `'Aguardando'`) e `forma_pagamento` (padrão `'Pendente'`). Desenvolvida rotina de migração com tratamento do erro `ORA-01430` para aplicar as colunas em bancos de dados já existentes de forma transparente.
+  2. **Dropdowns de Edição Direta:** Cada card de orçamento no histórico agora exibe dois comboboxes integrados (`situacao` e `forma_pagamento`) para alteração e gravação instantânea no banco de dados na Oracle Cloud.
+  3. **Estilização Dinâmica:** Os dropdowns são estilizados dinamicamente com base no status (Amarelo/Laranja para *Aguardando*, Verde para *Aprovado*, Azul para *Concluído* e Vermelho para *Desistiu*).
+  4. **Regras de Transição Inteligente:** Implementadas regras para atualizar a situação automaticamente para "Aprovado" se uma forma de pagamento diferente de "Pendente" for escolhida, e resetar a forma de pagamento para "Pendente" caso o orçamento retorne para "Aguardando" ou "Desistiu".
+### 13. Otimização de Margens e Aproveitamento de Papel no PDF (GUI Desktop & Web)
+- **Problema:** Orçamentos mais extensos (como os de 65 itens) estavam gerando páginas extras quase vazias apenas com o rodapé financeiro e as assinaturas, devido a margens desequilibradas.
+- **Solução Técnica:**
+### 14. Reordenação Passo a Passo (Linha a Linha) de Ambientes e Itens (GUI Desktop & Web)
+- **Problema:** Ao tentar mover um título de ambiente (ex: "SALA DE ESTAR / JANTAR") para cima (`▲`), a lógica anterior calculava um salto de bloco inteiro e inseria o ambiente antes de todo o ambiente anterior (acima de `INSTALAÇÃO ELÉTRICA` e de todos os seus 9 itens). Com isso, era impossível posicionar um ambiente criado no final logo abaixo de outro ambiente ou entre itens específicos.
+- **Solução Técnica:** Refatoradas as funções `mover_item` (em `app.py`) e `moverItem` (em `web/src/app/orcamentos/page.tsx`). Agora a movimentação opera linha a linha (passo a passo de 1 em 1 posição), trocando o ambiente ou item com a linha adjacente. Isso concede controle total ao usuário para clicar em `▲` e posicionar o ambiente exatamente onde desejar (ex: logo abaixo do título "INSTALAÇÃO ELÉTRICA" e acima dos itens desejados).
+
+### 15. Preservação de Posição na Edição In-Place de Itens e Ambientes (GUI Desktop & Web)
+- **Problema:** Ao clicar no botão de edição `✏️` de um item ou título de ambiente, o elemento era removido da lista imediatamente. Caso se tratasse de um ambiente (ou se a edição fosse concluída), o item perdia sua posição original na lista e era reinserido no final ou deslocado.
+- **Solução Técnica:** Implementada a edição *in-place* sem remoção prematura da lista. Ao clicar em `✏️`, a posição (`idx_edicao_item`) é armazenada e mantida enquanto os campos de input são preenchidos. Na confirmação da alteração, o item/ambiente é atualizado diretamente na sua posição original (`itens[idx_edicao_item]`), garantindo que ele nunca mude de lugar na sequência do orçamento.
+
+### 16. Estilização Visual dos Campos de Pesquisa e Descrição (GUI Desktop)
+- **Problema:** Os campos `entrada_pesquisa` ("Digite o nome do item...") e `entrada_desc` ("Descrição completa") na aba "Elaborar Orçamento" ficavam quase invisíveis contra o fundo escuro, sem bordas ou contraste visual, dificultando a identificação dos campos de entrada pelo usuário.
+- **Solução Técnica:**
+  1. **Campo de Pesquisa (`entrada_pesquisa`):** Adicionado `fg_color="#1e293b"` (fundo azul escuro suave), `text_color="#e2e8f0"`, `placeholder_text_color="#94a3b8"`, `border_color="#3b82f6"` (borda azul vibrante) e `border_width=2`.
+  2. **Campo de Descrição (`entrada_desc`):** Adicionado `fg_color="#2d1b1b"` (fundo vermelho escuro suave, harmonizado com o frame de detalhes), `text_color="#e2e8f0"`, `placeholder_text_color="#94a3b8"`, `border_color="#ef4444"` (borda vermelha) e `border_width=2`.
+- **Nota Crítica:** Estas propriedades visuais são essenciais para a UX. **NÃO devem ser removidas** em refatorações futuras.
+
+---
+
+## 📋 Status da Auditoria de Qualidade
+
+- **Gerador de PDF (Design & Margens):** ✅ Estável (Fundo azul claro, logo alinhada, margens superior (6mm) e inferior (5.5mm) perfeitamente ajustadas)
+- **Gerador de PDF (Tipografia):** ✅ Estável (Fonte 'normal' respeitada)
+- **Conexão com Banco de Dados (Nuvem):** ⚙️ Pronto para Uso (Migrado do Supabase para OCI via driver `oracledb` Thin, necessitando apenas da parametrização do arquivo de configurações local pelo usuário)
+- **Organização do Orçamento (GUI Desktop & Web):** ✅ Estável (Ambientes ativos e ordenação ▲/▼ funcionais e sincronizados)
+- **Gestão de Orçamentos (Situação & Pagamento):** ✅ Estável (Filtros, dropdowns e transições inteligentes ativos)
+- **Interface e Layout (GUI Desktop):** ✅ Estável (Melhoria do scroll do catálogo, espaçamento de detalhes e estilização com bordas coloridas nos campos de pesquisa/descrição aplicados)
+- **Autocomplete de Clientes (GUI Desktop):** ✅ Estável (Debounce de 300ms e foco assíncrono resolvidos)
+- **Filtro de Clientes (GUI Desktop & Web):** ✅ Estável (Pesquisa dinâmica por Nome ou Telefone via debounce e filtragem local)
+- **Idioma e Padronização:** ✅ 100% PT-BR preservado
+- **Limpeza do Projeto:** ✅ Concluída (Removidas dependências pesadas do Supabase do empacotamento)
+
+---
+
+## 🛠️ Próximos Passos Recomendados
+
+O sistema base de emissão de orçamentos está sólido, responsivo e com o design validado. As próximas etapas sugeridas para a evolução da arquitetura são:
+
+1. **Configuração e Teste de Produção OCI:** Preencher o arquivo `db_config.json` com dados reais do banco Oracle Cloud e verificar se as tabelas foram devidamente criadas.
+2. **Sistema de Configurações:** Parametrizar as cores do PDF (o azul claro atual) para que possam ser trocadas dinamicamente via tela de configurações do usuário.
+3. **Observabilidade:** Adicionar captura estruturada de possíveis erros na hora de gerar o PDF em máquinas com configurações de impressão mais restritas.
+

@@ -29,6 +29,7 @@ class AppOrcamento(ctk.CTk):
         self.id_edicao_cliente: Optional[int] = None
         self.id_edicao_catalogo: Optional[int] = None
         self.idx_edicao_item: Optional[int] = None
+        self.ambiente_ativo_nome: Optional[str] = None
         
         self._definir_fontes()
         self._configurar_interface()
@@ -69,43 +70,48 @@ class AppOrcamento(ctk.CTk):
     def _construir_aba_novo_orcamento(self) -> None:
         """Interface para criação de novos orçamentos."""
         # 1. Painel de Entrada (Esquerda)
-        self.frame_form = ctk.CTkFrame(self.aba_novo, width=480, fg_color="#2b2b2b")
+        self.frame_form = ctk.CTkFrame(self.aba_novo, width=500, fg_color="#2b2b2b")
         self.frame_form.pack(side="left", fill="y", padx=(10, 10), pady=10)
         
-        self.entrada_cliente = ctk.CTkComboBox(self.frame_form, width=450, height=40, font=self.font_entry)
-        self.entrada_cliente.pack(pady=(20, 10), padx=15)
+        self.entrada_cliente = ctk.CTkComboBox(self.frame_form, width=470, height=40, font=self.font_entry)
+        self.entrada_cliente.pack(pady=(15, 10), padx=15)
         self.entrada_cliente.set("Orçamento Avulso")
+        self.entrada_cliente.bind("<KeyRelease>", self._ao_digitar_cliente)
         
         # --- Destaque Busca Rápida ---
         self.frame_busca_destaque = ctk.CTkFrame(self.frame_form, fg_color=("#1a365d", "#1a365d"), corner_radius=8)
         self.frame_busca_destaque.pack(pady=10, padx=10, fill="x")
 
-        ctk.CTkLabel(self.frame_busca_destaque, text="🔍 Busca Rápida no Catálogo", text_color="#F8E9A1", font=self.font_subtitulo).pack(pady=(15, 0))
+        ctk.CTkLabel(self.frame_busca_destaque, text="🔍 Busca Rápida no Catálogo", text_color="#F8E9A1", font=self.font_subtitulo).pack(pady=(8, 0))
         
-        self.entrada_pesquisa = ctk.CTkEntry(self.frame_busca_destaque, placeholder_text="Digite o nome do item...", width=430, height=40, font=self.font_entry)
-        self.entrada_pesquisa.pack(pady=(5, 5), padx=15)
+        self.entrada_pesquisa = ctk.CTkEntry(self.frame_busca_destaque, placeholder_text="Digite o nome do item...", width=450, height=40, font=self.font_entry,
+                                                 fg_color="#1e293b", text_color="#e2e8f0", placeholder_text_color="#94a3b8",
+                                                 border_color="#3b82f6", border_width=2)
+        self.entrada_pesquisa.pack(pady=(5, 4), padx=15, fill="x")
         self.entrada_pesquisa.bind("<KeyRelease>", self._ao_digitar_pesquisa)
         
-        self.scroll_pesquisa = ctk.CTkScrollableFrame(self.frame_busca_destaque, width=410, height=200, fg_color=("#11223b", "#11223b"))
-        self.scroll_pesquisa.pack(pady=(0, 15), padx=15)
+        self.scroll_pesquisa = ctk.CTkScrollableFrame(self.frame_busca_destaque, width=450, height=300, fg_color=("#11223b", "#11223b"))
+        self.scroll_pesquisa.pack(pady=(0, 8), padx=15, fill="x")
         
         # --- Destaque Detalhes do Item ---
         self.frame_detalhes_destaque = ctk.CTkFrame(self.frame_form, fg_color=("#331818", "#331818"), corner_radius=8)
-        self.frame_detalhes_destaque.pack(pady=10, padx=10, fill="x")
+        self.frame_detalhes_destaque.pack(pady=(22, 10), padx=10, fill="x")
 
         self.lbl_adicao_ref = ctk.CTkLabel(self.frame_detalhes_destaque, text="Detalhes do Item", font=self.font_label)
-        self.lbl_adicao_ref.pack(pady=(10,0))
-        self.entrada_desc = ctk.CTkEntry(self.frame_detalhes_destaque, placeholder_text="Descrição completa", width=430, height=38, font=self.font_entry)
-        self.entrada_desc.pack(pady=5, padx=15)
-        self.entrada_tipo = ctk.CTkComboBox(self.frame_detalhes_destaque, values=["Serviço (Mão de Obra)", "Material (Produto)"], width=430, height=38, font=self.font_entry)
-        self.entrada_tipo.pack(pady=5, padx=15)
-        self.entrada_qtd = ctk.CTkEntry(self.frame_detalhes_destaque, placeholder_text="Qtd", width=430, height=38, font=self.font_entry)
-        self.entrada_qtd.pack(pady=5, padx=15)
-        self.entrada_valor = ctk.CTkEntry(self.frame_detalhes_destaque, placeholder_text="Preço Unitário", width=430, height=38, font=self.font_entry)
-        self.entrada_valor.pack(pady=(5, 15), padx=15)
+        self.lbl_adicao_ref.pack(pady=(8, 0))
+        self.entrada_desc = ctk.CTkEntry(self.frame_detalhes_destaque, placeholder_text="Descrição completa", width=450, height=38, font=self.font_entry,
+                                           fg_color="#2d1b1b", text_color="#e2e8f0", placeholder_text_color="#94a3b8",
+                                           border_color="#ef4444", border_width=2)
+        self.entrada_desc.pack(pady=3, padx=15, fill="x")
+        self.entrada_tipo = ctk.CTkComboBox(self.frame_detalhes_destaque, values=["Serviço (Mão de Obra)", "Material (Produto)"], width=450, height=38, font=self.font_entry)
+        self.entrada_tipo.pack(pady=3, padx=15, fill="x")
+        self.entrada_qtd = ctk.CTkEntry(self.frame_detalhes_destaque, placeholder_text="Qtd", width=450, height=38, font=self.font_entry)
+        self.entrada_qtd.pack(pady=3, padx=15, fill="x")
+        self.entrada_valor = ctk.CTkEntry(self.frame_detalhes_destaque, placeholder_text="Preço Unitário", width=450, height=38, font=self.font_entry)
+        self.entrada_valor.pack(pady=(3, 10), padx=15, fill="x")
         
         ctk.CTkButton(self.frame_form, text="+ Adicionar ao Orçamento", font=self.font_btn, 
-                      command=self.adicionar_item_carrinho).pack(pady=10, padx=15, fill="x")
+                      command=self.adicionar_item_carrinho).pack(pady=8, padx=15, fill="x")
         
         ctk.CTkButton(self.frame_form, text="➡ Inserir Título/Ambiente (Ex: SALA)", 
                       font=self.font_btn, fg_color="#5E35B1", hover_color="#4527A0", 
@@ -159,7 +165,12 @@ class AppOrcamento(ctk.CTk):
         self.entrada_busca_hist.pack(side="left", padx=0)
         self.entrada_busca_hist.bind("<KeyRelease>", self._agendar_busca_historico)
         
-        ctk.CTkButton(frame_central, text="🔄 Atualizar Tudo", width=150, height=40, font=self.font_btn, command=lambda: self.atualizar_historico()).pack(side="left", padx=15)
+        # Filtro de Situação no topo do histórico
+        self.filtro_status = ctk.CTkComboBox(frame_central, values=["Todos", "Aguardando", "Aprovado", "Concluído", "Desistiu"], width=200, height=40, font=self.font_entry, command=lambda v: self.atualizar_historico())
+        self.filtro_status.set("Todos")
+        self.filtro_status.pack(side="left", padx=(15, 0))
+        
+        ctk.CTkButton(frame_central, text="🔄 Atualizar Tudo", width=150, height=40, font=self.font_btn, command=lambda: self.atualizar_historico()).pack(side="left", padx=(15, 0))
         
         self.scroll_hist = ctk.CTkScrollableFrame(self.aba_hist)
         self.scroll_hist.pack(fill="both", expand=True, padx=20, pady=(10, 20))
@@ -203,6 +214,12 @@ class AppOrcamento(ctk.CTk):
         frame_list_cli = ctk.CTkFrame(self.aba_cli)
         frame_list_cli.pack(side="right", fill="both", expand=True, padx=10, pady=10)
         ctk.CTkLabel(frame_list_cli, text="Clientes Cadastrados", font=self.font_subtitulo).pack(pady=10)
+        
+        # Campo de Pesquisa Dinâmica de Clientes
+        self.entrada_busca_cli = ctk.CTkEntry(frame_list_cli, placeholder_text="🔎 Pesquisar por cliente (nome ou telefone)...", width=400, height=40, font=self.font_entry)
+        self.entrada_busca_cli.pack(pady=(0, 10), anchor="center")
+        self.entrada_busca_cli.bind("<KeyRelease>", self._agendar_busca_clientes)
+        
         self.scroll_cli = ctk.CTkScrollableFrame(frame_list_cli, fg_color="transparent")
         self.scroll_cli.pack(fill="both", expand=True, padx=5, pady=5)
         self._recarregar_tela_clientes()
@@ -234,7 +251,8 @@ class AppOrcamento(ctk.CTk):
             
         if self.db.salvar_cliente(dados):
             self._resetar_form_cli()
-            self._recarregar_tela_clientes()
+            filtro_atual = self.entrada_busca_cli.get() if hasattr(self, 'entrada_busca_cli') else None
+            self._recarregar_tela_clientes(filtro_atual)
             self._atualizar_combo_clientes()
             messagebox.showinfo("Sucesso", "Ficha do cliente atualizada com sucesso!")
         else:
@@ -243,15 +261,15 @@ class AppOrcamento(ctk.CTk):
     def puxar_edicao_cliente(self, cli: Dict[str, Any]) -> None:
         self._resetar_form_cli()
         self.id_edicao_cliente = cli['id']
-        self.form_cli_nome.insert(0, cli.get('nome', ''))
-        self.form_cli_tel.insert(0, cli.get('telefone', ''))
-        self.form_cli_email.insert(0, cli.get('email', ''))
-        self.form_cli_cpf.insert(0, cli.get('cpf_cnpj', ''))
-        self.form_cli_end.insert(0, cli.get('endereco', ''))
-        self.form_cli_cep.insert(0, cli.get('cep', ''))
-        self.form_cli_bairro.insert(0, cli.get('bairro', ''))
-        self.form_cli_cidade.insert(0, cli.get('cidade', ''))
-        self.form_cli_estado.insert(0, cli.get('estado', ''))
+        self.form_cli_nome.insert(0, cli.get('nome') or '')
+        self.form_cli_tel.insert(0, cli.get('telefone') or '')
+        self.form_cli_email.insert(0, cli.get('email') or '')
+        self.form_cli_cpf.insert(0, cli.get('cpf_cnpj') or '')
+        self.form_cli_end.insert(0, cli.get('endereco') or '')
+        self.form_cli_cep.insert(0, cli.get('cep') or '')
+        self.form_cli_bairro.insert(0, cli.get('bairro') or '')
+        self.form_cli_cidade.insert(0, cli.get('cidade') or '')
+        self.form_cli_estado.insert(0, cli.get('estado') or '')
         
         self.btn_salvar_cli.configure(text="Salvar Alterações", fg_color="#C46045", hover_color="#A3462D")
         self.btn_cancelar_cli.pack(pady=5, padx=15, fill="x")
@@ -260,14 +278,30 @@ class AppOrcamento(ctk.CTk):
         if messagebox.askyesno("Confirmar", "Deseja excluir permanentemente este cliente?"):
             if self.db.excluir_cliente(id_bd):
                 if self.id_edicao_cliente == id_bd: self._resetar_form_cli()
-                self._recarregar_tela_clientes()
+                filtro_atual = self.entrada_busca_cli.get() if hasattr(self, 'entrada_busca_cli') else None
+                self._recarregar_tela_clientes(filtro_atual)
                 self._atualizar_combo_clientes()
             else:
                 messagebox.showerror("Erro", "Falha ao excluir cliente.")
 
-    def _recarregar_tela_clientes(self) -> None:
+    def _agendar_busca_clientes(self, event: Any) -> None:
+        """Agenda a filtragem dinâmica de clientes na tela com debounce de 300ms."""
+        if hasattr(self, '_timer_cli'):
+            self.after_cancel(self._timer_cli)
+        self._timer_cli = self.after(300, lambda: self._recarregar_tela_clientes(filtro=self.entrada_busca_cli.get()))
+
+    def _recarregar_tela_clientes(self, filtro: Optional[str] = None) -> None:
         for w in self.scroll_cli.winfo_children(): w.destroy()
         lista_clientes = self.db.obter_clientes()
+        
+        if filtro:
+            filtro = filtro.lower().strip()
+            palavras = filtro.split()
+            lista_clientes = [
+                cli for cli in lista_clientes
+                if all(p in cli.get('nome', '').lower() or p in cli.get('telefone', '').lower() for p in palavras)
+            ]
+            
         for cli in lista_clientes:
             card = ctk.CTkFrame(self.scroll_cli, fg_color="#2b2b2b", corner_radius=5)
             card.pack(fill="x", pady=2, padx=5)
@@ -356,11 +390,11 @@ class AppOrcamento(ctk.CTk):
 
     def puxar_edicao_catalogo(self, reg: Dict[str, Any]) -> None:
         self.id_edicao_catalogo = reg['id']
-        self.form_cat_desc.delete(0, 'end'); self.form_cat_desc.insert(0, reg['descricao'])
+        self.form_cat_desc.delete(0, 'end'); self.form_cat_desc.insert(0, reg.get('descricao') or '')
         self.form_cat_desc.icursor('end') # Posiciona cursor no final
         self.form_cat_desc.focus_set()    # Dá foco ao campo
-        self.form_cat_tipo.set(reg['tipo'])
-        self.form_cat_valor.delete(0, 'end'); self.form_cat_valor.insert(0, str(reg['valor_unitario']))
+        self.form_cat_tipo.set(reg.get('tipo') or '')
+        self.form_cat_valor.delete(0, 'end'); self.form_cat_valor.insert(0, str(reg.get('valor_unitario') or '0.00'))
         self.btn_salvar_cat.configure(text="Salvar Alteração", fg_color="#C46045", hover_color="#A3462D")
         self.btn_duplicar_cat.pack(pady=(0, 10), padx=15, fill="x")
         self.btn_cancelar_cat.pack(pady=5, padx=15, fill="x")
@@ -368,10 +402,15 @@ class AppOrcamento(ctk.CTk):
     def _recarregar_tela_catalogo(self, filtro: Optional[str] = None) -> None:
         for w in self.scroll_cat.winfo_children(): w.destroy()
         
+        # Se não passou filtro explícito, pega o que estiver digitado na busca
+        if filtro is None and hasattr(self, 'entrada_busca_cat'):
+            filtro = self.entrada_busca_cat.get()
+
         catalogo = self.db.obter_catalogo_completo()
         if filtro:
-            palavras = filtro.lower().split()
-            catalogo = [reg for reg in catalogo if all(p in reg['descricao'].lower() for p in palavras)]
+            palavras = filtro.lower().strip().split()
+            if palavras:
+                catalogo = [reg for reg in catalogo if all(p in reg['descricao'].lower() for p in palavras)]
             
         for reg in catalogo:
             card = ctk.CTkFrame(self.scroll_cat, fg_color="#1a202c" if "SERVI" in reg['tipo'].upper() else "#2d3748", corner_radius=5)
@@ -408,12 +447,12 @@ class AppOrcamento(ctk.CTk):
     def _recarregar_dados_empresa(self) -> None:
         dados = self.db.obter_dados_empresa()
         if dados:
-            self.form_emp_nome.delete(0, 'end'); self.form_emp_nome.insert(0, dados.get('nome',''))
-            self.form_emp_cnpj.delete(0, 'end'); self.form_emp_cnpj.insert(0, dados.get('cnpj',''))
-            self.form_emp_e1.delete(0, 'end'); self.form_emp_e1.insert(0, dados.get('end_linha1',''))
-            self.form_emp_e2.delete(0, 'end'); self.form_emp_e2.insert(0, dados.get('end_linha2',''))
-            self.form_emp_tel.delete(0, 'end'); self.form_emp_tel.insert(0, dados.get('telefone',''))
-            self.form_emp_email.delete(0, 'end'); self.form_emp_email.insert(0, dados.get('email',''))
+            self.form_emp_nome.delete(0, 'end'); self.form_emp_nome.insert(0, dados.get('nome') or '')
+            self.form_emp_cnpj.delete(0, 'end'); self.form_emp_cnpj.insert(0, dados.get('cnpj') or '')
+            self.form_emp_e1.delete(0, 'end'); self.form_emp_e1.insert(0, dados.get('end_linha1') or '')
+            self.form_emp_e2.delete(0, 'end'); self.form_emp_e2.insert(0, dados.get('end_linha2') or '')
+            self.form_emp_tel.delete(0, 'end'); self.form_emp_tel.insert(0, dados.get('telefone') or '')
+            self.form_emp_email.delete(0, 'end'); self.form_emp_email.insert(0, dados.get('email') or '')
 
     def salvar_aba_empresa(self) -> None:
         dados = {
@@ -430,9 +469,67 @@ class AppOrcamento(ctk.CTk):
             messagebox.showerror("Erro", "Falha ao salvar dados da empresa.")
 
     def _atualizar_combo_clientes(self) -> None:
-        nomes = [c['nome'] for c in self.db.obter_clientes()]
+        self._todos_clientes_nomes = [c['nome'] for c in self.db.obter_clientes()]
+        nomes = self._todos_clientes_nomes.copy()
         if not nomes: nomes = ["Orçamento Avulso"]
         self.entrada_cliente.configure(values=nomes)
+
+    def _ao_digitar_cliente(self, event: Any = None) -> None:
+        """Agenda a filtragem dinâmica de clientes com debounce para evitar travamentos de foco."""
+        if event and event.keysym in ("Up", "Down", "Left", "Right", "Return", "Tab", "Escape", "Caps_Lock", "Shift_L", "Shift_R", "Control_L", "Control_R", "Alt_L", "Alt_R"):
+            return
+
+        if hasattr(self, '_timer_cliente'):
+            self.after_cancel(self._timer_cliente)
+        self._timer_cliente = self.after(300, self._filtrar_clientes_db)
+
+    def _filtrar_clientes_db(self) -> None:
+        """Executa a filtragem de clientes no banco e atualiza o dropdown de forma não-bloqueante."""
+        if not hasattr(self, '_todos_clientes_nomes'):
+            self._todos_clientes_nomes = [c['nome'] for c in self.db.obter_clientes()]
+            
+        termo = self.entrada_cliente.get().strip().lower()
+        if not termo or termo == "orçamento avulso":
+            nomes = self._todos_clientes_nomes.copy()
+            if not nomes: nomes = ["Orçamento Avulso"]
+            self.entrada_cliente.configure(values=nomes)
+            # Fecha o menu dropdown atual se ele estiver na tela
+            if hasattr(self.entrada_cliente, '_dropdown_menu') and self.entrada_cliente._dropdown_menu is not None:
+                try:
+                    self.entrada_cliente._dropdown_menu.unpost()
+                except Exception:
+                    pass
+            return
+
+        filtrados = [n for n in self._todos_clientes_nomes if termo in n.lower()]
+        if not filtrados:
+            filtrados = ["Orçamento Avulso"]
+            
+        self.entrada_cliente.configure(values=filtrados)
+        
+        # Oculta o dropdown temporariamente para re-renderização
+        if hasattr(self.entrada_cliente, '_dropdown_menu') and self.entrada_cliente._dropdown_menu is not None:
+            try:
+                self.entrada_cliente._dropdown_menu.unpost()
+            except Exception:
+                pass
+        
+        # Abre o dropdown de forma assíncrona e recupera o foco no campo de texto principal
+        if hasattr(self.entrada_cliente, '_open_dropdown_menu'):
+            try:
+                self.entrada_cliente._open_dropdown_menu()
+                # Devolve o foco de digitação após 50ms para garantir que o Toplevel do windows foi criado e focado pelo SO
+                self.after(50, self._devolver_foco_cliente)
+            except Exception:
+                pass
+
+    def _devolver_foco_cliente(self) -> None:
+        """Devolve o foco de digitação de forma robusta e reposiciona o cursor no fim do texto."""
+        try:
+            self.entrada_cliente._entry.focus_set()
+            self.entrada_cliente._entry.icursor('end')
+        except Exception:
+            pass
 
     # == LÓGICA DE ORÇAMENTO == 
     def _ao_digitar_pesquisa(self, event: Any) -> None:
@@ -450,11 +547,24 @@ class AppOrcamento(ctk.CTk):
         for reg in resultados:
             lbl = ctk.CTkLabel(self.scroll_pesquisa, text=f"  {reg['descricao']} - R$ {reg['valor_unitario']:.2f}",
                 anchor="w", justify="left", fg_color="#3a3a3a", text_color="#DDDDDD", 
-                font=self.font_pesquisa, height=35, corner_radius=2)
-            lbl.pack(fill="x", pady=2, padx=5)
-            lbl.bind("<Button-1>", lambda e, r=reg: self.autocompletar_formulario(r))
-            lbl.bind("<Enter>", lambda e, w=lbl: w.configure(fg_color="#4a4a4a"))
-            lbl.bind("<Leave>", lambda e, w=lbl: w.configure(fg_color="#3a3a3a"))
+                font=self.font_pesquisa, height=28, corner_radius=2)
+            lbl.pack(fill="x", pady=1, padx=5)
+            
+            # Handler unificado de clique para autocompletar
+            handler_clique = lambda e, r=reg: self.autocompletar_formulario(r)
+            lbl.bind("<Button-1>", handler_clique)
+            if hasattr(lbl, "_label"):
+                lbl._label.bind("<Button-1>", handler_clique)
+                
+            # Handlers de hover unificados para efeito visual consistente
+            on_enter = lambda e, w=lbl: w.configure(fg_color="#4a4a4a")
+            on_leave = lambda e, w=lbl: w.configure(fg_color="#3a3a3a")
+            
+            lbl.bind("<Enter>", on_enter)
+            lbl.bind("<Leave>", on_leave)
+            if hasattr(lbl, "_label"):
+                lbl._label.bind("<Enter>", on_enter)
+                lbl._label.bind("<Leave>", on_leave)
             
     def autocompletar_formulario(self, registro: Dict[str, Any]) -> None:
         self.entrada_desc.delete(0, 'end'); self.entrada_desc.insert(0, registro["descricao"])
@@ -465,19 +575,40 @@ class AppOrcamento(ctk.CTk):
     def adicionar_ambiente(self) -> None:
         desc = self.entrada_desc.get().strip().upper()
         if not desc: return messagebox.showwarning("Incompleto", "Digite o Nome do Ambiente!")
-        self.orcamento_atual.adicionar_item(desc, "Ambiente", 0, 0)
+        
+        if self.idx_edicao_item is not None and 0 <= self.idx_edicao_item < len(self.orcamento_atual.itens):
+            self.orcamento_atual.itens[self.idx_edicao_item]['descricao'] = desc
+            self.idx_edicao_item = None
+            self.lbl_adicao_ref.configure(text="Detalhes do Item")
+        else:
+            self.orcamento_atual.adicionar_item(desc, "Ambiente", 0, 0)
+            
         self.atualizar_visualizacao_carrinho()
         self.entrada_desc.delete(0, 'end')
 
     def _obter_posicao_insercao_ambiente(self) -> int:
-        """Localiza a posição correta para inserir um novo item dentro do último ambiente criado.
-        Percorre a lista de trás para frente até achar o próximo cabeçalho de Ambiente,
-        e retorna a posição logo após o último item daquele grupo."""
+        """Localiza a posição correta para inserir um novo item.
+        Se houver um ambiente selecionado ativo, insere após o último item dele.
+        Caso contrário, insere após o último item do último ambiente da lista."""
         itens = self.orcamento_atual.itens
         if not itens:
             return 0
 
-        # Encontra o índice do último Ambiente na lista
+        # Se houver um ambiente ativo selecionado, tenta inserir nele
+        if self.ambiente_ativo_nome:
+            idx_ambiente = None
+            for i, it in enumerate(itens):
+                if it['tipo'] == 'Ambiente' and it['descricao'] == self.ambiente_ativo_nome:
+                    idx_ambiente = i
+                    break
+            
+            if idx_ambiente is not None:
+                for i in range(idx_ambiente + 1, len(itens)):
+                    if itens[i]['tipo'] == 'Ambiente':
+                        return i
+                return len(itens)
+
+        # Encontra o índice do último Ambiente na lista (comportamento padrão)
         ultimo_ambiente_idx: Optional[int] = None
         for i in range(len(itens) - 1, -1, -1):
             if itens[i]['tipo'] == 'Ambiente':
@@ -507,15 +638,22 @@ class AppOrcamento(ctk.CTk):
         except ValueError: 
             return messagebox.showerror("Erro", "Quantidade e valor devem ser números.")
         
-        # Re-inserção na posição original (edição) ou inserção no final do ambiente atual
-        if self.idx_edicao_item is not None:
-            posicao = self.idx_edicao_item
+        # Edição in-place do item na mesma posição ou inserção no ambiente ativo/final
+        if self.idx_edicao_item is not None and 0 <= self.idx_edicao_item < len(self.orcamento_atual.itens):
+            self.orcamento_atual.itens[self.idx_edicao_item] = {
+                "descricao": desc,
+                "tipo": tipo_combo,
+                "quantidade": qtd,
+                "valor_unitario": val,
+                "valor_total": round(qtd * val, 2)
+            }
+            self.orcamento_atual._recalcular_totais()
             self.idx_edicao_item = None
             self.lbl_adicao_ref.configure(text="Detalhes do Item")
         else:
             posicao = self._obter_posicao_insercao_ambiente()
+            self.orcamento_atual.inserir_item(posicao, desc, tipo_combo, qtd, val)
 
-        self.orcamento_atual.inserir_item(posicao, desc, tipo_combo, qtd, val)
         self.atualizar_visualizacao_carrinho()
         self.entrada_desc.delete(0, 'end'); self.entrada_qtd.delete(0, 'end'); 
         self.entrada_valor.delete(0, 'end'); self.entrada_pesquisa.delete(0, 'end')
@@ -537,34 +675,96 @@ class AppOrcamento(ctk.CTk):
         self.abas.set("🌟 Elaborar Orçamento")
 
     def remover_idx_carrinho(self, index: int) -> None:
+        if self.idx_edicao_item == index:
+            self.idx_edicao_item = None
+            self.lbl_adicao_ref.configure(text="Detalhes do Item")
+        elif self.idx_edicao_item is not None and self.idx_edicao_item > index:
+            self.idx_edicao_item -= 1
+
         self.orcamento_atual.remover_item(index)
         self.atualizar_visualizacao_carrinho()
 
+    def definir_ambiente_ativo(self, nome: str) -> None:
+        """Define ou limpa o ambiente ativo selecionado para novas inserções."""
+        if self.ambiente_ativo_nome == nome:
+            self.ambiente_ativo_nome = None
+        else:
+            self.ambiente_ativo_nome = nome
+        self.atualizar_visualizacao_carrinho()
+
+    def mover_item(self, index: int, direcao: int) -> None:
+        """Troca a posição do item ou ambiente com a linha adjacente na direção fornecida (-1 para subir, 1 para descer)."""
+        itens = self.orcamento_atual.itens
+        if not (0 <= index < len(itens)):
+            return
+
+        novo_index = index + direcao
+        if 0 <= novo_index < len(itens):
+            item_atual = itens[index]
+            # Se for um item comum tentando subir para a posição 0 enquanto o primeiro item é um Ambiente, bloqueia
+            if item_atual['tipo'] != 'Ambiente' and novo_index == 0 and itens[0]['tipo'] == 'Ambiente':
+                return
+            
+            itens[index], itens[novo_index] = itens[novo_index], itens[index]
+            if self.idx_edicao_item == index:
+                self.idx_edicao_item = novo_index
+            elif self.idx_edicao_item == novo_index:
+                self.idx_edicao_item = index
+
+        self.orcamento_atual._recalcular_totais()
+        self.atualizar_visualizacao_carrinho()
+
     def puxar_item_para_edicao(self, index: int) -> None:
+        if not (0 <= index < len(self.orcamento_atual.itens)): return
         item = self.orcamento_atual.itens[index]
         self.entrada_desc.delete(0, 'end'); self.entrada_desc.insert(0, item['descricao'])
-        if item['tipo'] == "Ambiente": return self.remover_idx_carrinho(index)
+        self.idx_edicao_item = index
+
+        if item['tipo'] == "Ambiente":
+            self.lbl_adicao_ref.configure(text=f"✏️ Editando Ambiente #{index + 1} (posição mantida)")
+            self.entrada_desc.focus_set()
+            return
+
         self.entrada_tipo.set(item['tipo'])
         qtd = item['quantidade']
         self.entrada_qtd.delete(0, 'end'); self.entrada_qtd.insert(0, str(int(qtd) if qtd.is_integer() else qtd))
         self.entrada_valor.delete(0, 'end'); self.entrada_valor.insert(0, str(item['valor_unitario']))
-        # Preserva posição original para re-inserção no mesmo lugar
-        self.idx_edicao_item = index
-        self.lbl_adicao_ref.configure(text="✏️ Editando Item (posição será mantida)")
-        self.remover_idx_carrinho(index); self.entrada_qtd.focus_set()
+        self.lbl_adicao_ref.configure(text=f"✏️ Editando Item #{index + 1} (posição mantida)")
+        self.entrada_qtd.focus_set()
 
     def atualizar_visualizacao_carrinho(self) -> None:
         for w in self.scroll_carrinho.winfo_children(): w.destroy()
         for idx, item in enumerate(self.orcamento_atual.itens):
-            cor_fundo = "#1a365d" if item['tipo'] == "Ambiente" else "#333333"
+            # Se for ambiente ativo de inserção, destaca com azul escuro vibrante, senão azul sóbrio (ou cinza para itens)
+            esta_ativo = item['tipo'] == "Ambiente" and item['descricao'] == self.ambiente_ativo_nome
+            cor_fundo = "#1E3A8A" if esta_ativo else ("#1a365d" if item['tipo'] == "Ambiente" else "#333333")
             card = ctk.CTkFrame(self.scroll_carrinho, fg_color=cor_fundo, corner_radius=5)
             card.pack(fill="x", pady=2, padx=5)
             
-            lbl_txt = f"📂 [ {item['descricao']} ]" if item['tipo'] == "Ambiente" else f"{item['quantidade']}x | {item['descricao']}\n{item['tipo']}"
+            if item['tipo'] == "Ambiente":
+                marcador = "📌 " if esta_ativo else "📂 "
+                lbl_txt = f"{marcador}[ {item['descricao']} ]"
+            else:
+                lbl_txt = f"{item['quantidade']}x | {item['descricao']}\n{item['tipo']}"
+                
             ctk.CTkLabel(card, text=lbl_txt, justify="left", anchor="w", font=ctk.CTkFont(size=16, weight="bold") if item['tipo'] == "Ambiente" else self.font_label).pack(side="left", fill="x", expand=True, padx=15, pady=8)
             
+            # Botões de controle à direita (ordem: Excluir, Editar, Descer, Subir, Ações Específicas)
             ctk.CTkButton(card, text="✕", fg_color="#990000", hover_color="#FF3333", width=35, height=30, font=self.font_btn, command=lambda i=idx: self.remover_idx_carrinho(i)).pack(side="right", padx=(5, 10), pady=10)
             ctk.CTkButton(card, text="✏️", fg_color="#1F6AA5", hover_color="#144870", width=35, height=30, font=self.font_btn, command=lambda i=idx: self.puxar_item_para_edicao(i)).pack(side="right", padx=(5, 5), pady=10)
+            
+            # Botões de Reordenação
+            if idx < len(self.orcamento_atual.itens) - 1:
+                ctk.CTkButton(card, text="▼", fg_color="#4A5568", hover_color="#718096", width=30, height=30, font=self.font_btn, command=lambda i=idx: self.mover_item(i, 1)).pack(side="right", padx=(2, 2), pady=10)
+            if idx > 0:
+                ctk.CTkButton(card, text="▲", fg_color="#4A5568", hover_color="#718096", width=30, height=30, font=self.font_btn, command=lambda i=idx: self.mover_item(i, -1)).pack(side="right", padx=(2, 2), pady=10)
+            
+            # Botão de seleção de ambiente ativo
+            if item['tipo'] == "Ambiente":
+                btn_texto = "🎯 Ativo" if esta_ativo else "🎯 Inserir Aqui"
+                btn_cor = "#28A745" if esta_ativo else "#1F6AA5"
+                btn_hover = "#218838" if esta_ativo else "#144870"
+                ctk.CTkButton(card, text=btn_texto, fg_color=btn_cor, hover_color=btn_hover, width=95, height=30, font=self.font_btn, command=lambda nome=item['descricao']: self.definir_ambiente_ativo(nome)).pack(side="right", padx=10, pady=10)
             
             if item['tipo'] != "Ambiente":
                 ctk.CTkLabel(card, text=f"R$ {item['valor_total']:,.2f}", font=ctk.CTkFont(size=16, weight="bold"), text_color="#A8D0E6").pack(side="right", padx=15)
@@ -591,8 +791,10 @@ class AppOrcamento(ctk.CTk):
         self.atualizar_visualizacao_carrinho(); self.entrada_cliente.set("Orçamento Avulso")
         self.id_edicao_atual = None
         self.idx_edicao_item = None
+        self.ambiente_ativo_nome = None
         self.lbl_adicao_ref.configure(text="Detalhes do Item")
         self.btn_salvar.configure(text="Gravar Orçamento", fg_color="#28A745", hover_color="#218838")
+        self._atualizar_combo_clientes()
 
     def salvar_orcamento(self) -> None:
         d, a = self.get_valores_ajuste()
@@ -649,18 +851,87 @@ class AppOrcamento(ctk.CTk):
     def atualizar_historico(self, filtro: Optional[str] = None) -> None:
         for w in self.scroll_hist.winfo_children(): w.destroy()
         registros = self.db.obter_historico()
+        
+        # Filtro de texto por cliente
         if filtro:
             palavras = filtro.lower().split()
             registros = [r for r in registros if all(p in r['arquivo'].lower() for p in palavras)]
             
+        # Filtro superior por situação
+        if hasattr(self, 'filtro_status'):
+            status_sel = self.filtro_status.get()
+            if status_sel != "Todos":
+                registros = [r for r in registros if r.get('situacao') == status_sel]
+            
         for reg in registros:
             card = ctk.CTkFrame(self.scroll_hist, fg_color="#2b2b2b", corner_radius=5)
             card.pack(fill="x", pady=4, padx=10)
+            
+            # Informações do Orçamento (Esquerda)
             ctk.CTkLabel(card, text=f"#{reg['id']} - {reg['data']}\nCliente: {reg['arquivo']}", justify="left", anchor="w", font=self.font_label).pack(side="left", fill="x", expand=True, padx=15, pady=10)
             
+            # Elementos de Controle (Direita)
             ctk.CTkButton(card, text="✕", fg_color="#990000", hover_color="#FF3333", width=40, height=35, font=self.font_btn, command=lambda r=reg: self.excluir_historico(r['id'])).pack(side="right", padx=(5, 15), pady=8)
             ctk.CTkButton(card, text="✏️", fg_color="#6c757d", hover_color="#5a6268", width=40, height=35, font=self.font_btn, command=lambda r=reg: self.reidratar_orcamento_antigo(r['id'], r['arquivo'], float(r.get('desconto') or 0), float(r.get('acrescimo') or 0))).pack(side="right", padx=5, pady=8)
             ctk.CTkLabel(card, text=f"R$ {reg['total']:,.2f}", font=self.font_subtitulo, text_color="#A8D0E6").pack(side="right", padx=15, pady=8)
+            
+            # Dropdown de Forma de Pagamento
+            combo_pag = ctk.CTkComboBox(card, values=["Pendente", "Pix", "Pix Parcelado", "Dinheiro", "Cartão de Crédito", "Cartão de Débito", "Boleto"], width=145, height=35, font=self.font_pesquisa)
+            combo_pag.set(reg.get('forma_pagamento') or "Pendente")
+            combo_pag.pack(side="right", padx=10, pady=8)
+            
+            # Dropdown de Situação
+            combo_sit = ctk.CTkComboBox(card, values=["Aguardando", "Aprovado", "Concluído", "Desistiu"], width=170, height=35, font=self.font_pesquisa)
+            combo_sit.set(reg.get('situacao') or "Aguardando")
+            combo_sit.pack(side="right", padx=10, pady=8)
+            
+            # Funções locais para estilizar cores dinamicamente
+            def aplicar_cores_status(status_val, cb=combo_sit):
+                if status_val == "Aguardando":
+                    cb.configure(fg_color="#332200", border_color="#FF9F43", button_color="#FF9F43", button_hover_color="#E08E33")
+                elif status_val == "Aprovado":
+                    cb.configure(fg_color="#143314", border_color="#28A745", button_color="#28A745", button_hover_color="#218838")
+                elif status_val == "Concluído":
+                    cb.configure(fg_color="#0F2A3A", border_color="#17A2B8", button_color="#17A2B8", button_hover_color="#138496")
+                elif status_val == "Desistiu":
+                    cb.configure(fg_color="#3A1818", border_color="#DC3545", button_color="#DC3545", button_hover_color="#C82333")
+
+            def aplicar_cores_pagamento(pag_val, cb=combo_pag):
+                if pag_val == "Pendente":
+                    cb.configure(fg_color="#2b2b2b", border_color="#5a6268", button_color="#5a6268", button_hover_color="#484e53")
+                elif pag_val == "Pix":
+                    cb.configure(fg_color="#0D3B36", border_color="#00B493", button_color="#00B493", button_hover_color="#00967A")
+                elif pag_val == "Pix Parcelado":
+                    cb.configure(fg_color="#2D1E4A", border_color="#8A2BE2", button_color="#8A2BE2", button_hover_color="#7322BE")
+                elif pag_val == "Dinheiro":
+                    cb.configure(fg_color="#123815", border_color="#2E7D32", button_color="#2E7D32", button_hover_color="#236327")
+                elif pag_val == "Cartão de Crédito":
+                    cb.configure(fg_color="#152B47", border_color="#3182CE", button_color="#3182CE", button_hover_color="#2B6CB0")
+                elif pag_val == "Cartão de Débito":
+                    cb.configure(fg_color="#0F2E38", border_color="#17A2B8", button_color="#17A2B8", button_hover_color="#138496")
+                elif pag_val == "Boleto":
+                    cb.configure(fg_color="#3D1E0B", border_color="#DD6B20", button_color="#DD6B20", button_hover_color="#C05621")
+
+            aplicar_cores_status(combo_sit.get())
+            aplicar_cores_pagamento(combo_pag.get())
+            
+            # Lógica inteligente de transição de estados
+            def ao_mudar_situacao(val, r_id=reg['id'], cb_sit=combo_sit, cb_pag=combo_pag):
+                aplicar_cores_status(val, cb_sit)
+                if val in ("Aguardando", "Desistiu") and cb_pag.get() != "Pendente":
+                    cb_pag.set("Pendente")
+                    aplicar_cores_pagamento("Pendente", cb_pag)
+                self.db.atualizar_status_pagamento(r_id, val, cb_pag.get())
+                
+            def ao_mudar_pagamento(val, r_id=reg['id'], cb_sit=combo_sit, cb_pag=combo_pag):
+                aplicar_cores_pagamento(val, cb_pag)
+                if val != "Pendente" and cb_sit.get() in ("Aguardando", "Desistiu"):
+                    cb_sit.set("Aprovado")
+                    aplicar_cores_status("Aprovado", cb_sit)
+                self.db.atualizar_status_pagamento(r_id, cb_sit.get(), val)
+                
+            combo_sit.configure(command=ao_mudar_situacao)
+            combo_pag.configure(command=ao_mudar_pagamento)
 
 if __name__ == "__main__":
     try:
