@@ -143,6 +143,15 @@ class AppOrcamento(ctk.CTk):
         self.entrada_acrescimo.pack(pady=6, padx=15)
         self.entrada_acrescimo.bind("<KeyRelease>", self._ao_alterar_financeiro)
 
+        # Campo de porcentagem para distribuir nos itens
+        frame_pct = ctk.CTkFrame(frame_resumo, fg_color="transparent")
+        frame_pct.pack(pady=(10, 0), padx=15, fill="x")
+        self.entrada_porcentagem = ctk.CTkEntry(frame_pct, placeholder_text="Margem (%)", width=145, height=38,
+            font=self.font_entry, fg_color="#1A2A3A", border_color="#4A90D9", border_width=2)
+        self.entrada_porcentagem.pack(side="left")
+        ctk.CTkButton(frame_pct, text="Aplicar %", width=85, height=38, font=self.font_btn,
+            fg_color="#4A90D9", hover_color="#3670B0", command=self._aplicar_porcentagem_nos_itens).pack(side="right")
+
         self.lbl_total_geral = ctk.CTkLabel(frame_resumo, text="TOTAL:\nR$ 0,00", text_color="#F8E9A1", font=self.font_total)
         self.lbl_total_geral.pack(pady=(15, 20))
 
@@ -785,9 +794,42 @@ class AppOrcamento(ctk.CTk):
         self.lbl_material.configure(text=f"Material:\nR$ {r['total_materiais']:,.2f}")
         self.lbl_total_geral.configure(text=f"TOTAL:\nR$ {r['total_geral']:,.2f}")
 
+    def _aplicar_porcentagem_nos_itens(self) -> None:
+        """Aplica permanentemente a porcentagem digitada sobre o valor_unitario de cada item do orçamento."""
+        txt = self.entrada_porcentagem.get().replace(",", ".").strip()
+        if not txt:
+            return messagebox.showwarning("Incompleto", "Digite o valor da porcentagem (%).")
+        try:
+            pct = float(txt)
+        except ValueError:
+            return messagebox.showerror("Erro", "Valor de porcentagem inválido.")
+        if pct == 0:
+            return messagebox.showwarning("Inválido", "A porcentagem não pode ser zero.")
+
+        itens = self.orcamento_atual.itens
+        qtd_aplicados = 0
+        for item in itens:
+            if item['tipo'] == 'Ambiente':
+                continue
+            antigo = item['valor_unitario']
+            novo = round(antigo * (1 + pct / 100), 2)
+            item['valor_unitario'] = novo
+            item['valor_total'] = round(item['quantidade'] * novo, 2)
+            qtd_aplicados += 1
+
+        if qtd_aplicados > 0:
+            self.orcamento_atual._recalcular_totais()
+            self.atualizar_visualizacao_carrinho()
+            self.entrada_porcentagem.delete(0, 'end')
+            sinal = "+" if pct > 0 else ""
+            messagebox.showinfo("Aplicado", f"Margem de {sinal}{pct:.2f}% aplicada em {qtd_aplicados} item(ns).")
+        else:
+            messagebox.showwarning("Vazio", "Nenhum item encontrado para aplicar a porcentagem.")
+
     def limpar_sessao(self) -> None:
         self.orcamento_atual.limpar()
         self.entrada_desconto.delete(0, 'end'); self.entrada_acrescimo.delete(0, 'end')
+        self.entrada_porcentagem.delete(0, 'end')
         self.atualizar_visualizacao_carrinho(); self.entrada_cliente.set("Orçamento Avulso")
         self.id_edicao_atual = None
         self.idx_edicao_item = None
@@ -796,20 +838,59 @@ class AppOrcamento(ctk.CTk):
         self.btn_salvar.configure(text="Gravar Orçamento", fg_color="#28A745", hover_color="#218838")
         self._atualizar_combo_clientes()
 
+    def _atualizar_precos_do_catalogo(self) -> int:
+        """Percorre todos os itens do orçamento atual e atualiza valor_unitario e valor_total
+        com base nos preços mais recentes do catálogo. Retorna a quantidade de itens atualizados."""
+        catalogo = self.db.obter_catalogo_completo()
+        # Monta dicionário indexado por descrição (lowercase) para busca rápida
+        mapa_precos: Dict[str, Dict[str, Any]] = {}
+        for reg in catalogo:
+            chave = reg['descricao'].strip().lower()
+            mapa_precos[chave] = reg
+
+        itens_atualizados = 0
+        for item in self.orcamento_atual.itens:
+            if item['tipo'] == 'Ambiente':
+                continue
+            chave_item = item['descricao'].strip().lower()
+            if chave_item in mapa_precos:
+                novo_valor = mapa_precos[chave_item]['valor_unitario']
+                if novo_valor != item['valor_unitario']:
+                    item['valor_unitario'] = novo_valor
+                    item['valor_total'] = round(item['quantidade'] * novo_valor, 2)
+                    itens_atualizados += 1
+
+        if itens_atualizados > 0:
+            self.orcamento_atual._recalcular_totais()
+            self.atualizar_visualizacao_carrinho()
+
+        return itens_atualizados
+
     def salvar_orcamento(self) -> None:
         d, a = self.get_valores_ajuste()
         resumo = self.orcamento_atual.obter_resumo(desconto=d, acrescimo=a)
         if resumo['detalhes']['quantidade_itens'] == 0: 
             return messagebox.showerror("Vazio", "Não é possível salvar um orçamento sem itens.")
         cliente = self.entrada_cliente.get().strip() or "Orçamento Avulso"
-        
+
+        # Se estiver no modo de edição (Atualizar Orçamento), sincroniza preços do catálogo
+        qtd_atualizada = 0
+        if self.id_edicao_atual is not None:
+            qtd_atualizada = self._atualizar_precos_do_catalogo()
+            # Recalcula o resumo com os preços atualizados
+            if qtd_atualizada > 0:
+                resumo = self.orcamento_atual.obter_resumo(desconto=d, acrescimo=a)
+
         id_db = self.db.salvar_orcamento(
             origem_arquivo=cliente, mao_de_obra=resumo["total_mao_de_obra"], material=resumo["total_materiais"],
             total=resumo["total_geral"], itens=self.orcamento_atual.itens, id_edicao=self.id_edicao_atual,
             desconto=d, acrescimo=a
         )
         if id_db:
-            messagebox.showinfo("Sucesso", f"Orçamento #{id_db} gravado com sucesso!"); 
+            msg = f"Orçamento #{id_db} gravado com sucesso!"
+            if qtd_atualizada > 0:
+                msg += f"\n\n📦 {qtd_atualizada} item(ns) tiveram os preços atualizados pelo Catálogo."
+            messagebox.showinfo("Sucesso", msg)
             self.limpar_sessao(); self.atualizar_historico(); self.abas.set("📚 Histórico")
         else: 
             messagebox.showerror("Erro", "Falha ao gravar orçamento. Verifique os logs.")

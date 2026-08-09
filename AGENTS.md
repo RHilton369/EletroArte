@@ -92,6 +92,10 @@ Este documento atua como o registro oficial das intervenções arquiteturais e m
   2. **Campo de Descrição (`entrada_desc`):** Adicionado `fg_color="#2d1b1b"` (fundo vermelho escuro suave, harmonizado com o frame de detalhes), `text_color="#e2e8f0"`, `placeholder_text_color="#94a3b8"`, `border_color="#CD7F32"` (borda cobre) e `border_width=2`.
 - **Nota Crítica:** Estas propriedades visuais são essenciais para a UX. **NÃO devem ser removidas** em refatorações futuras.
 
+### 17. Sincronização Automática de Preços do Catálogo ao Atualizar Orçamento (GUI Desktop)
+- **Problema:** Ao reabrir um orçamento antigo para edição, os itens mantinham os preços unitários originais da época da criação, mesmo que o catálogo tivesse sido atualizado com novos valores. O usuário precisaria editar manualmente cada item para refletir os preços vigentes.
+- **Solução Técnica:** Implementado o método `_atualizar_precos_do_catalogo()` em `app.py`. Quando o botão "Atualizar Orçamento" é clicado (modo de edição, `id_edicao_atual is not None`), o sistema busca o catálogo completo do banco de dados, indexa por descrição (case-insensitive) e percorre todos os itens do orçamento atual. Para cada item cuja descrição coincida com um registro do catálogo e cujo `valor_unitario` esteja diferente, o preço é atualizado e o `valor_total` recalculado (`quantidade * novo_valor`). Os totais do orçamento são recalculados automaticamente e a lista visual é atualizada antes da gravação. Uma mensagem informativa exibe quantos itens foram atualizados.
+
 ---
 
 ## 📋 Status da Auditoria de Qualidade
@@ -106,6 +110,7 @@ Este documento atua como o registro oficial das intervenções arquiteturais e m
 - **Filtro de Clientes (GUI Desktop & Web):** ✅ Estável (Pesquisa dinâmica por Nome ou Telefone via debounce e filtragem local)
 - **Idioma e Padronização:** ✅ 100% PT-BR preservado
 - **Limpeza do Projeto:** ✅ Concluída (Removidas dependências pesadas do Supabase do empacotamento)
+- **Sincronização de Preços (Catálogo → Orçamento):** ✅ Estável (Atualização automática ao clicar "Atualizar Orçamento")
 
 ---
 
