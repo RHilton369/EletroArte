@@ -19,6 +19,21 @@ export async function obterHistorico(): Promise<HistoricoOrcamento[]> {
   return data ?? [];
 }
 
+/** Recupera os dados mestres de um orçamento específico. */
+export async function obterOrcamentoPorId(orcamentoId: number): Promise<HistoricoOrcamento | null> {
+  const { data, error } = await supabase
+    .from('historico_orcamentos')
+    .select('*')
+    .eq('id', orcamentoId)
+    .single();
+
+  if (error) {
+    log.error(`Falha ao obter orçamento mestre ${orcamentoId}`, error);
+    return null;
+  }
+  return data;
+}
+
 /** Recupera todos os itens de um orçamento específico. */
 export async function obterItensDoOrcamento(orcamentoId: number): Promise<ItemOrcamento[]> {
   const { data, error } = await supabase

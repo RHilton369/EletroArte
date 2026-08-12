@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import type { ItemOrcamento, ItemCatalogo, Cliente, ResumoFinanceiro, EmpresaConfig } from '@/lib/types';
 import { pesquisarCatalogo } from '@/services/catalogo.service';
 import { obterClientes, obterClientePorNome } from '@/services/clientes.service';
-import { salvarOrcamento } from '@/services/orcamentos.service';
+import { salvarOrcamento, obterOrcamentoPorId, obterItensDoOrcamento } from '@/services/orcamentos.service';
 import { obterDadosEmpresa } from '@/services/empresa.service';
 import { gerarPDFOrcamento } from '@/services/pdf.service';
 import { criarLogger } from '@/lib/logger';
@@ -66,6 +66,64 @@ export default function OrcamentosPage() {
   const [idEdicaoAtual, setIdEdicaoAtual] = useState<number | undefined>(undefined);
   const [idxEdicaoItem, setIdxEdicaoItem] = useState<number | undefined>(undefined);
 
+  // Seleção de ambiente ativo de destino
+  const [ambienteAtivoNome, setAmbienteAtivoNome] = useState<string | null>(null);
+
+  const obterPosicaoInsercaoAmbiente = (itensAtuais: ItemOrcamento[]): number => {
+    if (itensAtuais.length === 0) return 0;
+    
+    if (ambienteAtivoNome) {
+      const idxAmbiente = itensAtuais.findIndex(it => it.tipo === 'Ambiente' && it.descricao === ambienteAtivoNome);
+      if (idxAmbiente !== -1) {
+        for (let i = idxAmbiente + 1; i < itensAtuais.length; i++) {
+          if (itensAtuais[i].tipo === 'Ambiente') {
+            return i;
+          }
+        }
+        return itensAtuais.length;
+      }
+    }
+
+    // Comportamento padrão: encontra o último ambiente na lista
+    let ultimoAmbienteIdx = -1;
+    for (let i = itensAtuais.length - 1; i >= 0; i--) {
+      if (itensAtuais[i].tipo === 'Ambiente') {
+        ultimoAmbienteIdx = i;
+        break;
+      }
+    }
+
+    if (ultimoAmbienteIdx === -1) return itensAtuais.length;
+
+    for (let i = ultimoAmbienteIdx + 1; i < itensAtuais.length; i++) {
+      if (itensAtuais[i].tipo === 'Ambiente') {
+        return i;
+      }
+    }
+    return itensAtuais.length;
+  };
+
+  const moverItem = useCallback((index: number, direcao: number) => {
+    setItens((prev) => {
+      if (index < 0 || index >= prev.length) return prev;
+      
+      const copia = [...prev];
+      const itemAtual = copia[index];
+      const novoIndex = index + direcao;
+
+      if (novoIndex >= 0 && novoIndex < copia.length) {
+        // Bloqueia se for item comum tentando ir para a posição 0 enquanto a posição 0 é um Ambiente
+        if (itemAtual.tipo !== 'Ambiente' && novoIndex === 0 && copia[0].tipo === 'Ambiente') {
+          return prev;
+        }
+        copia[index] = copia[novoIndex];
+        copia[novoIndex] = itemAtual;
+      }
+
+      return copia;
+    });
+  }, []);
+
   // Feedback
   const [toast, setToast] = useState<{ tipo: 'success' | 'error'; msg: string } | null>(null);
 
@@ -76,6 +134,36 @@ export default function OrcamentosPage() {
   useEffect(() => {
     obterClientes().then(setClientes);
   }, []);
+
+  useEffect(() => {
+    const searchParams = new URLSearchParams(window.location.search);
+    const idUrl = searchParams.get('id');
+    
+    if (idUrl && !idEdicaoAtual) {
+      const id = parseInt(idUrl, 10);
+      if (!isNaN(id)) {
+        Promise.all([
+          obterOrcamentoPorId(id),
+          obterItensDoOrcamento(id)
+        ]).then(([mestre, itensDb]) => {
+          if (mestre) {
+            setIdEdicaoAtual(mestre.id);
+            setClienteSelecionado(mestre.origem_arquivo ?? 'Orçamento Avulso');
+            setDescontoStr(mestre.valor_desconto ? String(mestre.valor_desconto) : '');
+            setAcrescimoStr(mestre.valor_acrescimo ? String(mestre.valor_acrescimo) : '');
+            if (itensDb && itensDb.length > 0) setItens(itensDb);
+            
+            // Remove o id da url sem dar refresh
+            window.history.replaceState({}, '', '/orcamentos');
+            
+            // Mensagem precisa ser lançada logo após o estado inicial
+            setToast({ tipo: 'success', msg: `Orçamento #${id} carregado para edição.` });
+            setTimeout(() => setToast(null), 3000);
+          }
+        });
+      }
+    }
+  }, [idEdicaoAtual]);
 
   const exibirToast = useCallback((tipo: 'success' | 'error', msg: string) => {
     setToast({ tipo, msg });
@@ -127,12 +215,14 @@ export default function OrcamentosPage() {
     };
 
     setItens((prev) => {
-      if (idxEdicaoItem !== undefined) {
-        const copia = [...prev];
-        copia.splice(idxEdicaoItem, 0, novoItem);
-        return copia;
+      const copia = [...prev];
+      if (idxEdicaoItem !== undefined && idxEdicaoItem >= 0 && idxEdicaoItem < copia.length) {
+        copia[idxEdicaoItem] = novoItem;
+      } else {
+        const posicao = obterPosicaoInsercaoAmbiente(prev);
+        copia.splice(posicao, 0, novoItem);
       }
-      return [...prev, novoItem];
+      return copia;
     });
 
     setDescricao('');
@@ -141,33 +231,54 @@ export default function OrcamentosPage() {
     setTermoBusca('');
     setResultadosBusca([]);
     setIdxEdicaoItem(undefined);
-  }, [descricao, tipo, quantidade, valorUnitario, idxEdicaoItem, exibirToast]);
+  }, [descricao, tipo, quantidade, valorUnitario, idxEdicaoItem, exibirToast, ambienteAtivoNome]);
 
   const adicionarAmbiente = useCallback(() => {
     if (!descricao.trim()) {
       exibirToast('error', 'Digite o nome do ambiente.');
       return;
     }
-    const amb: ItemOrcamento = {
-      descricao: descricao.trim().toUpperCase(),
-      tipo: 'Ambiente',
-      quantidade: 0,
-      valor_unitario: 0,
-      valor_total: 0,
-    };
-    setItens((prev) => [...prev, amb]);
+    const nomeAmb = descricao.trim().toUpperCase();
+
+    setItens((prev) => {
+      const copia = [...prev];
+      if (idxEdicaoItem !== undefined && idxEdicaoItem >= 0 && idxEdicaoItem < copia.length) {
+        copia[idxEdicaoItem] = {
+          ...copia[idxEdicaoItem],
+          descricao: nomeAmb,
+        };
+      } else {
+        const amb: ItemOrcamento = {
+          descricao: nomeAmb,
+          tipo: 'Ambiente',
+          quantidade: 0,
+          valor_unitario: 0,
+          valor_total: 0,
+        };
+        copia.push(amb);
+      }
+      return copia;
+    });
+
     setDescricao('');
-  }, [descricao, exibirToast]);
+    setIdxEdicaoItem(undefined);
+  }, [descricao, idxEdicaoItem, exibirToast]);
 
   const removerItem = useCallback((idx: number) => {
+    setIdxEdicaoItem((prevEd) => {
+      if (prevEd === idx) return undefined;
+      if (prevEd !== undefined && prevEd > idx) return prevEd - 1;
+      return prevEd;
+    });
     setItens((prev) => prev.filter((_, i) => i !== idx));
   }, []);
 
   const editarItem = useCallback((idx: number) => {
     const item = itens[idx];
+    if (!item) return;
     if (item.tipo === 'Ambiente') {
       setDescricao(item.descricao);
-      removerItem(idx);
+      setIdxEdicaoItem(idx);
       return;
     }
     setDescricao(item.descricao);
@@ -175,8 +286,7 @@ export default function OrcamentosPage() {
     setQuantidade(String(item.quantidade));
     setValorUnitario(String(item.valor_unitario));
     setIdxEdicaoItem(idx);
-    setItens((prev) => prev.filter((_, i) => i !== idx));
-  }, [itens, removerItem]);
+  }, [itens]);
 
   const limparSessao = useCallback(() => {
     setItens([]);
@@ -188,6 +298,7 @@ export default function OrcamentosPage() {
     setDescricao('');
     setQuantidade('');
     setValorUnitario('');
+    setAmbienteAtivoNome(null);
   }, []);
 
   const handleSalvar = useCallback(async () => {
@@ -225,7 +336,7 @@ export default function OrcamentosPage() {
     const empresa = await obterDadosEmpresa();
 
     try {
-      gerarPDFOrcamento({
+      await gerarPDFOrcamento({
         cliente: clienteSelecionado || 'Orçamento Avulso',
         fichaCliente: (fichaCliente as unknown as Record<string, string>) ?? {},
         itens,
@@ -343,27 +454,45 @@ export default function OrcamentosPage() {
                 <p className="empty-state-text">Nenhum item adicionado ainda</p>
               </div>
             )}
-            {itens.map((item, idx) => (
-              <div key={idx} className={`data-card ${item.tipo === 'Ambiente' ? 'item-ambiente' : ''}`}>
-                <div className="data-card-info">
-                  <div className="data-card-primary">
-                    {item.tipo === 'Ambiente' ? `📂 [ ${item.descricao} ]` : item.descricao}
+            {itens.map((item, idx) => {
+              const estaAtivo = item.tipo === 'Ambiente' && item.descricao === ambienteAtivoNome;
+              return (
+                <div key={idx} className={`data-card ${item.tipo === 'Ambiente' ? 'item-ambiente' : ''} ${estaAtivo ? 'item-ambiente-ativo' : ''}`}>
+                  <div className="data-card-info">
+                    <div className="data-card-primary">
+                      {item.tipo === 'Ambiente' ? (estaAtivo ? `📌 [ ${item.descricao} ]` : `📂 [ ${item.descricao} ]`) : item.descricao}
+                    </div>
+                    {item.tipo !== 'Ambiente' && (
+                      <div className="data-card-secondary">
+                        {item.quantidade}x · {item.tipo}
+                      </div>
+                    )}
                   </div>
                   {item.tipo !== 'Ambiente' && (
-                    <div className="data-card-secondary">
-                      {item.quantidade}x · {item.tipo}
-                    </div>
+                    <div className="data-card-value">R$ {formatarBRL(item.valor_total)}</div>
                   )}
+                  <div className="data-card-actions" style={{ alignItems: 'center' }}>
+                    {item.tipo === 'Ambiente' && (
+                      <button
+                        className={`btn ${estaAtivo ? 'btn-success' : 'btn-primary'}`}
+                        style={{ fontSize: '11px', padding: '6px 12px', height: '32px', display: 'flex', alignItems: 'center', gap: '4px' }}
+                        onClick={() => setAmbienteAtivoNome(estaAtivo ? null : item.descricao)}
+                      >
+                        🎯 {estaAtivo ? 'Ativo' : 'Inserir Aqui'}
+                      </button>
+                    )}
+                    {idx > 0 && (
+                      <button className="btn btn-icon" style={{ background: '#4A5568', color: '#FFF', width: '32px', height: '32px' }} onClick={() => moverItem(idx, -1)} title="Subir">▲</button>
+                    )}
+                    {idx < itens.length - 1 && (
+                      <button className="btn btn-icon" style={{ background: '#4A5568', color: '#FFF', width: '32px', height: '32px' }} onClick={() => moverItem(idx, 1)} title="Descer">▼</button>
+                    )}
+                    <button className="btn btn-icon btn-primary" style={{ width: '32px', height: '32px' }} onClick={() => editarItem(idx)} title="Editar">✏️</button>
+                    <button className="btn btn-icon btn-danger" style={{ width: '32px', height: '32px' }} onClick={() => removerItem(idx)} title="Remover">✕</button>
+                  </div>
                 </div>
-                {item.tipo !== 'Ambiente' && (
-                  <div className="data-card-value">R$ {formatarBRL(item.valor_total)}</div>
-                )}
-                <div className="data-card-actions">
-                  <button className="btn btn-icon btn-primary" onClick={() => editarItem(idx)} title="Editar">✏️</button>
-                  <button className="btn btn-icon btn-danger" onClick={() => removerItem(idx)} title="Remover">✕</button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
 

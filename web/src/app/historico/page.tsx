@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import type { HistoricoOrcamento, ItemOrcamento } from '@/lib/types';
 import { obterHistorico, obterItensDoOrcamento, deletarOrcamento } from '@/services/orcamentos.service';
 import ModalConfirmacao from '@/components/ModalConfirmacao';
@@ -21,6 +22,7 @@ function formatarData(iso: string): string {
 }
 
 export default function HistoricoPage() {
+  const router = useRouter();
   const [registros, setRegistros] = useState<HistoricoOrcamento[]>([]);
   const [filtro, setFiltro] = useState('');
   const [modalExcluir, setModalExcluir] = useState<number | null>(null);
@@ -98,10 +100,18 @@ export default function HistoricoPage() {
                 {formatarData(reg.data_registro ?? '')}
               </div>
             </div>
-            <div className="data-card-value">
+            <div className="data-card-value" style={{ marginRight: '16px' }}>
               R$ {formatarBRL(reg.total_geral ?? 0)}
             </div>
             <div className="data-card-actions">
+              <button
+                className="btn btn-icon btn-ghost"
+                style={{ backgroundColor: 'var(--border)' }}
+                onClick={() => router.push(`/orcamentos?id=${reg.id}`)}
+                title="Editar/Visualizar"
+              >
+                👁️
+              </button>
               <button
                 className="btn btn-icon btn-danger"
                 onClick={() => setModalExcluir(reg.id!)}

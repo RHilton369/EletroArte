@@ -1,6 +1,6 @@
 # build_exe.ps1 - Automação de Build Segura e Portátil
 $projectDir = $PSScriptRoot
-$distDir = Join-Path $projectDir "dist\EletroArte"
+$distDir = Join-Path $projectDir "dist"
 $exePath = Join-Path $distDir "EletroArte.exe"
 $shortcutPath = Join-Path ([Environment]::GetFolderPath("Desktop")) "EletroArte.lnk"
 
@@ -51,6 +51,8 @@ Write-Host "Atualizando arquivos de dados e ativos na pasta dist..." -Foreground
 Copy-Item $dbRoot $dbDist -Force
 if (Test-Path "$projectDir\Logo.png") { Copy-Item "$projectDir\Logo.png" "$distDir\Logo.png" -Force }
 if (Test-Path "$projectDir\icone_EletroArte.ico") { Copy-Item "$projectDir\icone_EletroArte.ico" "$distDir\icone_EletroArte.ico" -Force }
+if (Test-Path "$projectDir\db_config.json") { Copy-Item "$projectDir\db_config.json" "$distDir\db_config.json" -Force }
+if (Test-Path "$projectDir\Wallet_EletroArte") { Copy-Item "$projectDir\Wallet_EletroArte" "$distDir\Wallet_EletroArte" -Recurse -Force }
 
 # 4. Configuração de Atalho
 Write-Host "Configurando atalho na Área de Trabalho..." -ForegroundColor Green

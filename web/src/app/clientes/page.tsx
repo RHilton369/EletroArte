@@ -11,6 +11,18 @@ export default function ClientesPage() {
   const [idEdicao, setIdEdicao] = useState<number | undefined>(undefined);
   const [modalExcluir, setModalExcluir] = useState<number | null>(null);
   const [toast, setToast] = useState<{ tipo: 'success' | 'error'; msg: string } | null>(null);
+  const [busca, setBusca] = useState('');
+
+  const clientesFiltrados = clientes.filter((cli) => {
+    const termo = busca.toLowerCase().trim();
+    if (!termo) return true;
+    const palavras = termo.split(/\s+/);
+    return palavras.every(
+      (p) =>
+        (cli.nome && cli.nome.toLowerCase().includes(p)) ||
+        (cli.telefone && cli.telefone.toLowerCase().includes(p))
+    );
+  });
 
   const carregarClientes = useCallback(async () => {
     const dados = await obterClientes();
@@ -140,15 +152,28 @@ export default function ClientesPage() {
         {/* Lista */}
         <div>
           <h3 className="card-title" style={{ marginBottom: '16px' }}>Clientes Cadastrados</h3>
+          
+          <div className="form-group" style={{ marginBottom: '16px' }}>
+            <input
+              type="text"
+              className="form-input"
+              placeholder="🔎 Pesquisar por cliente (nome ou telefone)..."
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+            />
+          </div>
+
           <div className="items-list">
-            {clientes.length === 0 && (
+            {clientesFiltrados.length === 0 && (
               <div className="empty-state">
                 <div className="empty-state-icon">👤</div>
-                <p className="empty-state-text">Nenhum cliente cadastrado</p>
+                <p className="empty-state-text">
+                  {busca ? 'Nenhum cliente correspondente' : 'Nenhum cliente cadastrado'}
+                </p>
               </div>
             )}
 
-            {clientes.map((cli) => (
+            {clientesFiltrados.map((cli) => (
               <div key={cli.id} className="data-card">
                 <div className="data-card-info">
                   <div className="data-card-primary">👤 {cli.nome}</div>

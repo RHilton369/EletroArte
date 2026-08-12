@@ -1,71 +1,268 @@
-import sqlite3
 import os
 import sys
+import json
 from datetime import datetime
 from typing import List, Dict, Any, Optional
+import oracledb
 from logger_utils import logger
 
 class BancoDadosOrcamento:
     def __init__(self, db_nome: str = "orcamentos.db"):
-        """Inicializa o banco de dados com caminhos dinâmicos para portabilidade total."""
-        if getattr(sys, 'frozen', False):
-            self.diretorio_base = os.path.dirname(sys.executable)
-        else:
-            self.diretorio_base = os.path.dirname(os.path.abspath(__file__))
-            
-        self.caminho_banco = os.path.join(self.diretorio_base, db_nome)
-        self._criar_tabelas()
+        """Inicializa o banco de dados carregando as credenciais do Oracle Cloud (OCI)."""
+        self.config = self._carregar_configuracao()
+        self.criar_tabelas_se_nao_existirem()
 
-    def conectar(self) -> sqlite3.Connection:
-        """Retorna uma conexão configurada com factory de linhas para acesso semântico."""
+    def _carregar_configuracao(self) -> Dict[str, Any]:
+        """Carrega os dados de conexão do arquivo db_config.json."""
+        # Tenta localizar na pasta local
+        if getattr(sys, 'frozen', False):
+            base_dir = os.path.dirname(sys.executable)
+        else:
+            base_dir = os.path.dirname(os.path.abspath(__file__))
+        
+        config_path = os.path.join(base_dir, "db_config.json")
+        
+        if not os.path.exists(config_path):
+            # Se não achar na base, tenta no diretório atual
+            config_path = "db_config.json"
+            
+        if os.path.exists(config_path):
+            try:
+                with open(config_path, "r", encoding="utf-8") as f:
+                    return json.load(f)
+            except Exception as e:
+                logger.error(f"Erro ao ler arquivo de configuração do Oracle: {e}")
+        
+        # Retorna estrutura padrão vazia se falhar
+        logger.warn("Arquivo db_config.json não encontrado ou inválido. Usando configurações vazias.")
+        return {
+            "user": "ADMIN",
+            "password": "",
+            "dsn": "",
+            "wallet_location": "",
+            "wallet_password": ""
+        }
+
+    def conectar(self):
+        """Método de compatibilidade legado."""
+        return self
+
+    def obter_conexao(self) -> oracledb.Connection:
+        """Abre e retorna uma nova conexão com a Oracle Cloud (OCI)."""
+        config = self.config
         try:
-            conn = sqlite3.connect(self.caminho_banco)
-            conn.row_factory = sqlite3.Row
-            return conn
-        except sqlite3.Error as e:
-            logger.error(f"Falha crítica ao conectar ao banco de dados: {e}")
+            if config.get("wallet_location"):
+                # Conexão mTLS usando arquivo Wallet (.zip ou diretório extraído)
+                return oracledb.connect(
+                    user=config["user"],
+                    password=config["password"],
+                    dsn=config["dsn"],
+                    wallet_location=config["wallet_location"],
+                    wallet_password=config.get("wallet_password", "")
+                )
+            else:
+                # Conexão TLS Unidirecional direta (Thin Mode)
+                return oracledb.connect(
+                    user=config["user"],
+                    password=config["password"],
+                    dsn=config["dsn"]
+                )
+        except Exception as e:
+            logger.error(f"FALHA CRÍTICA DE CONEXÃO COM ORACLE CLOUD: {e}")
             raise
 
-    def _criar_tabelas(self) -> None:
-        """Inicializa o esquema do banco de dados e aplica migrações de coluna necessárias."""
-        schemas = [
-            "CREATE TABLE IF NOT EXISTS historico_orcamentos (id INTEGER PRIMARY KEY AUTOINCREMENT, data_registro TEXT NOT NULL, origem_arquivo TEXT, total_mao_de_obra REAL, total_material REAL, total_geral REAL, valor_desconto REAL, valor_acrescimo REAL)",
-            "CREATE TABLE IF NOT EXISTS itens_orcamento (id INTEGER PRIMARY KEY AUTOINCREMENT, orcamento_id INTEGER, descricao TEXT, tipo TEXT, quantidade REAL, valor_unitario REAL, valor_total REAL, FOREIGN KEY(orcamento_id) REFERENCES historico_orcamentos(id))",
-            "CREATE TABLE IF NOT EXISTS catalogo_itens (id INTEGER PRIMARY KEY AUTOINCREMENT, descricao TEXT, tipo TEXT, valor_unitario REAL)",
-            "CREATE TABLE IF NOT EXISTS clientes (id INTEGER PRIMARY KEY AUTOINCREMENT, nome TEXT NOT NULL, telefone TEXT, endereco TEXT, email TEXT, cpf_cnpj TEXT, cep TEXT, bairro TEXT, cidade TEXT, estado TEXT)",
-            "CREATE TABLE IF NOT EXISTS empresa_config (id INTEGER PRIMARY KEY, nome TEXT, cnpj TEXT, end_linha1 TEXT, end_linha2 TEXT, telefone TEXT, email TEXT)"
-        ]
-        
+    def criar_tabelas_se_nao_existirem(self):
+        """Verifica a existência das tabelas na OCI e cria-as de forma automática."""
+        conn = None
+        cursor = None
         try:
-            with self.conectar() as conn:
-                cursor = conn.cursor()
-                for q in schemas:
-                    cursor.execute(q)
+            conn = self.obter_conexao()
+            cursor = conn.cursor()
+            
+            # 1. Tabela clientes
+            try:
+                cursor.execute("""
+                CREATE TABLE clientes (
+                    id NUMBER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+                    nome VARCHAR2(255) NOT NULL,
+                    telefone VARCHAR2(50),
+                    email VARCHAR2(100),
+                    cpf_cnpj VARCHAR2(50),
+                    endereco VARCHAR2(255),
+                    cep VARCHAR2(20),
+                    bairro VARCHAR2(100),
+                    cidade VARCHAR2(100),
+                    estado VARCHAR2(10)
+                )
+                """)
+                logger.info("Tabela 'clientes' criada com sucesso no Oracle Cloud.")
+            except oracledb.DatabaseError as e:
+                error_obj, = e.args
+                if error_obj.code != 955: # ORA-00955: object already exists
+                    raise
+            
+            # 2. Tabela catalogo_itens
+            try:
+                cursor.execute("""
+                CREATE TABLE catalogo_itens (
+                    id NUMBER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+                    descricao VARCHAR2(255) NOT NULL,
+                    tipo VARCHAR2(50) NOT NULL,
+                    valor_unitario NUMBER(12, 2) NOT NULL
+                )
+                """)
+                logger.info("Tabela 'catalogo_itens' criada com sucesso no Oracle Cloud.")
+            except oracledb.DatabaseError as e:
+                error_obj, = e.args
+                if error_obj.code != 955:
+                    raise
+
+            # 3. Tabela empresa_config
+            try:
+                cursor.execute("""
+                CREATE TABLE empresa_config (
+                    id NUMBER PRIMARY KEY,
+                    nome VARCHAR2(255),
+                    cnpj VARCHAR2(50),
+                    end_linha1 VARCHAR2(255),
+                    end_linha2 VARCHAR2(255),
+                    telefone VARCHAR2(50),
+                    email VARCHAR2(100)
+                )
+                """)
+                # Insere o registro fixo de ID 1 para guardar configurações
+                cursor.execute("""
+                INSERT INTO empresa_config (id, nome, cnpj, end_linha1, end_linha2, telefone, email)
+                VALUES (1, '', '', '', '', '', '')
+                """)
+                logger.info("Tabela 'empresa_config' criada e inicializada com sucesso no Oracle Cloud.")
+            except oracledb.DatabaseError as e:
+                error_obj, = e.args
+                if error_obj.code != 955:
+                    raise
                 
-                # Migrações seguras de colunas (Fail-fast controlado)
-                colunas_clientes = ["email", "cpf_cnpj", "cep", "bairro", "cidade", "estado"]
-                for col in colunas_clientes:
-                    try: cursor.execute(f"ALTER TABLE clientes ADD COLUMN {col} TEXT")
-                    except sqlite3.OperationalError: pass # Coluna já existe
+            # 4. Tabela historico_orcamentos
+            try:
+                cursor.execute("""
+                CREATE TABLE historico_orcamentos (
+                    id NUMBER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+                    origem_arquivo VARCHAR2(255),
+                    total_mao_de_obra NUMBER(12, 2),
+                    total_material NUMBER(12, 2),
+                    total_geral NUMBER(12, 2),
+                    valor_desconto NUMBER(12, 2),
+                    valor_acrescimo NUMBER(12, 2),
+                    data_registro VARCHAR2(50),
+                    situacao VARCHAR2(50) DEFAULT 'Aguardando',
+                    forma_pagamento VARCHAR2(100) DEFAULT 'Pendente'
+                )
+                """)
+                logger.info("Tabela 'historico_orcamentos' criada com sucesso no Oracle Cloud.")
+            except oracledb.DatabaseError as e:
+                error_obj, = e.args
+                if error_obj.code == 955:
+                    # Tabela já existe, tenta adicionar as colunas novas caso não existam
+                    try:
+                        cursor.execute("ALTER TABLE historico_orcamentos ADD situacao VARCHAR2(50) DEFAULT 'Aguardando'")
+                        logger.info("Coluna 'situacao' adicionada com sucesso à tabela 'historico_orcamentos'.")
+                    except oracledb.DatabaseError as ex:
+                        err_ex, = ex.args
+                        if err_ex.code != 1430: # ORA-01430: column being added already exists in table
+                            raise
+                    try:
+                        cursor.execute("ALTER TABLE historico_orcamentos ADD forma_pagamento VARCHAR2(100) DEFAULT 'Pendente'")
+                        logger.info("Coluna 'forma_pagamento' adicionada com sucesso à tabela 'historico_orcamentos'.")
+                    except oracledb.DatabaseError as ex:
+                        err_ex, = ex.args
+                        if err_ex.code != 1430:
+                            raise
+                else:
+                    raise
+
+            # 5. Tabela itens_orcamento
+            try:
+                cursor.execute("""
+                CREATE TABLE itens_orcamento (
+                    id NUMBER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+                    orcamento_id NUMBER NOT NULL REFERENCES historico_orcamentos(id) ON DELETE CASCADE,
+                    descricao VARCHAR2(255),
+                    tipo VARCHAR2(50),
+                    quantidade NUMBER(12, 2),
+                    valor_unitario NUMBER(12, 2),
+                    valor_total NUMBER(12, 2)
+                )
+                """)
+                logger.info("Tabela 'itens_orcamento' criada com sucesso no Oracle Cloud.")
+            except oracledb.DatabaseError as e:
+                error_obj, = e.args
+                if error_obj.code != 955:
+                    raise
+
+            conn.commit()
+        except Exception as e:
+            logger.error(f"Erro na verificação/criação das tabelas no Oracle Cloud: {e}")
+            if conn:
+                try: conn.rollback()
+                except Exception: pass
+        finally:
+            if cursor: cursor.close()
+            if conn: conn.close()
+
+    def _executar_query(self, query: str, params: dict = None) -> List[Dict[str, Any]]:
+        """Método auxiliar genérico para executar SELECTs retornando dicionários."""
+        conn = None
+        cursor = None
+        try:
+            conn = self.obter_conexao()
+            cursor = conn.cursor()
+            
+            if params:
+                cursor.execute(query, params)
+            else:
+                cursor.execute(query)
                 
-                colunas_hist = ["valor_desconto", "valor_acrescimo"]
-                for col in colunas_hist:
-                    try: cursor.execute(f"ALTER TABLE historico_orcamentos ADD COLUMN {col} REAL")
-                    except sqlite3.OperationalError: pass # Coluna já existe
-                    
-                conn.commit()
-        except sqlite3.Error as e:
-            logger.error(f"Erro ao inicializar ou migrar tabelas: {e}")
+            # Define o rowfactory após a execução, quando o description já existe
+            if cursor.description:
+                col_names = [col[0].lower() for col in cursor.description]
+                cursor.rowfactory = lambda *row: dict(zip(col_names, row))
+                
+            return cursor.fetchall()
+        except Exception as e:
+            logger.error(f"Erro ao executar query Oracle ({query}): {e}")
+            return []
+        finally:
+            if cursor: cursor.close()
+            if conn: conn.close()
+
+    def _executar_comando(self, query: str, params: dict = None) -> bool:
+        """Método auxiliar genérico para comandos DML (Insert, Update, Delete)."""
+        conn = None
+        cursor = None
+        try:
+            conn = self.obter_conexao()
+            cursor = conn.cursor()
+            if params:
+                cursor.execute(query, params)
+            else:
+                cursor.execute(query)
+            conn.commit()
+            return True
+        except Exception as e:
+            logger.error(f"Erro ao executar comando Oracle ({query}): {e}")
+            if conn:
+                try: conn.rollback()
+                except Exception: pass
+            return False
+        finally:
+            if cursor: cursor.close()
+            if conn: conn.close()
 
     def pesquisar_catalogo(self, termo: str) -> List[Dict[str, Any]]:
-        """Busca itens no catálogo com suporte a múltiplos termos (AND logic)."""
         termo = termo.lower().strip()
         if not termo: return []
         
-        palavras = termo.split()
         todos = self.obter_catalogo_completo()
-        
-        # Filtro em memória para garantir consistência com acentuação e termos múltiplos
+        palavras = termo.split()
         resultados = [
             reg for reg in todos 
             if all(p in reg['descricao'].lower() for p in palavras)
@@ -73,227 +270,247 @@ class BancoDadosOrcamento:
         return resultados[:20]
 
     def obter_catalogo_completo(self) -> List[Dict[str, Any]]:
-        """Retorna todos os itens do catálogo ordenados por descrição."""
-        try:
-            with self.conectar() as conn:
-                cursor = conn.cursor()
-                cursor.execute("SELECT id, descricao, tipo, valor_unitario FROM catalogo_itens ORDER BY descricao ASC")
-                return [dict(row) for row in cursor.fetchall()]
-        except sqlite3.Error as e:
-            logger.error(f"Erro ao obter catálogo completo: {e}")
-            return []
+        query = "SELECT id, descricao, tipo, valor_unitario FROM catalogo_itens ORDER BY descricao ASC"
+        return self._executar_query(query)
         
     def salvar_item_catalogo(self, desc: str, tipo: str, valor: float, id_edicao: Optional[int] = None) -> bool:
-        """Salva ou atualiza um item no catálogo mestre de forma atômica."""
-        conn = self.conectar()
-        try:
-            cursor = conn.cursor()
-            cursor.execute("BEGIN TRANSACTION")
-            if id_edicao:
-                cursor.execute("UPDATE catalogo_itens SET descricao=?, tipo=?, valor_unitario=? WHERE id=?", (desc, tipo, valor, id_edicao))
-            else:
-                cursor.execute("INSERT INTO catalogo_itens (descricao, tipo, valor_unitario) VALUES (?, ?, ?)", (desc, tipo, valor))
-            conn.commit()
-            return True
-        except sqlite3.Error as e:
-            conn.rollback()
-            logger.error(f"FALHA NA TRANSAÇÃO AO SALVAR ITEM NO CATÁLOGO: {e}")
-            return False
-        finally:
-            conn.close()
+        if id_edicao:
+            query = """
+            UPDATE catalogo_itens 
+            SET descricao = :descricao, tipo = :tipo, valor_unitario = :valor_unitario 
+            WHERE id = :id
+            """
+            params = {"descricao": desc, "tipo": tipo, "valor_unitario": valor, "id": id_edicao}
+        else:
+            query = """
+            INSERT INTO catalogo_itens (descricao, tipo, valor_unitario) 
+            VALUES (:descricao, :tipo, :valor_unitario)
+            """
+            params = {"descricao": desc, "tipo": tipo, "valor_unitario": valor}
+        return self._executar_comando(query, params)
 
     def excluir_item_catalogo(self, id_bd: int) -> bool:
-        """Remove permanentemente um item do catálogo de forma atômica."""
-        conn = self.conectar()
-        try:
-            cursor = conn.cursor()
-            cursor.execute("BEGIN TRANSACTION")
-            cursor.execute("DELETE FROM catalogo_itens WHERE id=?", (id_bd,))
-            conn.commit()
-            return True
-        except sqlite3.Error as e:
-            conn.rollback()
-            logger.error(f"FALHA NA TRANSAÇÃO AO EXCLUIR ITEM DO CATÁLOGO (ID {id_bd}): {e}")
-            return False
-        finally:
-            conn.close()
+        query = "DELETE FROM catalogo_itens WHERE id = :id"
+        return self._executar_comando(query, {"id": id_bd})
 
     def salvar_cliente(self, dados: Dict[str, Any]) -> bool:
-        """Gerencia o cadastro/edição de clientes com transação interativa."""
-        conn = self.conectar()
-        try:
-            cursor = conn.cursor()
-            cursor.execute("BEGIN TRANSACTION")
-            if dados.get('id'):
-                cursor.execute("""
-                    UPDATE clientes SET nome=?, telefone=?, endereco=?, email=?, cpf_cnpj=?, cep=?, bairro=?, cidade=?, estado=?
-                    WHERE id=?
-                """, (dados.get('nome'), dados.get('telefone'), dados.get('endereco'), dados.get('email'), 
-                      dados.get('cpf_cnpj'), dados.get('cep'), dados.get('bairro'), dados.get('cidade'), 
-                      dados.get('estado'), dados.get('id')))
-            else:
-                cursor.execute("""
-                    INSERT INTO clientes (nome, telefone, endereco, email, cpf_cnpj, cep, bairro, cidade, estado) 
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, (dados.get('nome'), dados.get('telefone'), dados.get('endereco'), dados.get('email'), 
-                      dados.get('cpf_cnpj'), dados.get('cep'), dados.get('bairro'), dados.get('cidade'), 
-                      dados.get('estado')))
-            conn.commit()
-            return True
-        except sqlite3.Error as e:
-            conn.rollback()
-            logger.error(f"FALHA NA TRANSAÇÃO AO SALVAR FICHA DO CLIENTE: {e}")
-            return False
-        finally:
-            conn.close()
+        id_edicao = dados.get('id')
+        if id_edicao:
+            query = """
+            UPDATE clientes 
+            SET nome = :nome, telefone = :telefone, email = :email, cpf_cnpj = :cpf_cnpj, 
+                endereco = :endereco, cep = :cep, bairro = :bairro, cidade = :cidade, estado = :estado 
+            WHERE id = :id
+            """
+            params = {
+                "nome": dados.get('nome', ''),
+                "telefone": dados.get('telefone', ''),
+                "email": dados.get('email', ''),
+                "cpf_cnpj": dados.get('cpf_cnpj', ''),
+                "endereco": dados.get('endereco', ''),
+                "cep": dados.get('cep', ''),
+                "bairro": dados.get('bairro', ''),
+                "cidade": dados.get('cidade', ''),
+                "estado": dados.get('estado', ''),
+                "id": id_edicao
+            }
+        else:
+            query = """
+            INSERT INTO clientes (nome, telefone, email, cpf_cnpj, endereco, cep, bairro, cidade, estado) 
+            VALUES (:nome, :telefone, :email, :cpf_cnpj, :endereco, :cep, :bairro, :cidade, :estado)
+            """
+            params = {
+                "nome": dados.get('nome', ''),
+                "telefone": dados.get('telefone', ''),
+                "email": dados.get('email', ''),
+                "cpf_cnpj": dados.get('cpf_cnpj', ''),
+                "endereco": dados.get('endereco', ''),
+                "cep": dados.get('cep', ''),
+                "bairro": dados.get('bairro', ''),
+                "cidade": dados.get('cidade', ''),
+                "estado": dados.get('estado', '')
+            }
+        return self._executar_comando(query, params)
 
     def obter_clientes(self) -> List[Dict[str, Any]]:
-        """Retorna a lista completa de clientes cadastrados."""
-        try:
-            with self.conectar() as conn:
-                cursor = conn.cursor()
-                cursor.execute("SELECT * FROM clientes ORDER BY nome ASC")
-                return [dict(row) for row in cursor.fetchall()]
-        except sqlite3.Error as e:
-            logger.error(f"Erro ao obter lista de clientes: {e}")
-            return []
+        query = "SELECT id, nome, telefone, email, cpf_cnpj, endereco, cep, bairro, cidade, estado FROM clientes ORDER BY nome ASC"
+        return self._executar_query(query)
 
     def obter_cliente_por_nome(self, nome: str) -> Optional[Dict[str, Any]]:
-        """Busca um cliente específico pelo nome exato."""
-        try:
-            with self.conectar() as conn:
-                cursor = conn.cursor()
-                cursor.execute("SELECT * FROM clientes WHERE nome = ?", (nome,))
-                row = cursor.fetchone()
-                return dict(row) if row else None
-        except sqlite3.Error as e:
-            logger.error(f"Erro ao buscar cliente por nome ({nome}): {e}")
-            return None
+        query = "SELECT id, nome, telefone, email, cpf_cnpj, endereco, cep, bairro, cidade, estado FROM clientes WHERE nome = :nome"
+        res = self._executar_query(query, {"nome": nome})
+        if res:
+            return res[0]
+        return None
 
     def excluir_cliente(self, f_id: int) -> bool:
-        """Remove permanentemente um cliente do cadastro de forma atômica."""
-        conn = self.conectar()
-        try:
-            cursor = conn.cursor()
-            cursor.execute("BEGIN TRANSACTION")
-            cursor.execute("DELETE FROM clientes WHERE id=?", (f_id,))
-            conn.commit()
-            return True
-        except sqlite3.Error as e:
-            conn.rollback()
-            logger.error(f"FALHA NA TRANSAÇÃO AO EXCLUIR CLIENTE (ID {f_id}): {e}")
-            return False
-        finally:
-            conn.close()
+        query = "DELETE FROM clientes WHERE id = :id"
+        return self._executar_comando(query, {"id": f_id})
 
     def obter_dados_empresa(self) -> Dict[str, Any]:
-        """Recupera as configurações da empresa para cabeçalhos de PDF."""
-        try:
-            with self.conectar() as conn:
-                row = conn.execute("SELECT nome, cnpj, end_linha1, end_linha2, telefone, email FROM empresa_config WHERE id=1").fetchone()
-                return dict(row) if row else {}
-        except sqlite3.Error as e:
-            logger.error(f"Erro ao obter dados da empresa: {e}")
-            return {}
+        query = "SELECT nome, cnpj, end_linha1, end_linha2, telefone, email FROM empresa_config WHERE id = 1"
+        res = self._executar_query(query)
+        if res:
+            return res[0]
+        return {}
         
     def salvar_dados_empresa(self, dados: Dict[str, Any]) -> bool:
-        """Atualiza os dados da empresa (ID único 1) de forma atômica."""
-        conn = self.conectar()
-        try:
-            cursor = conn.cursor()
-            cursor.execute("BEGIN TRANSACTION")
-            cursor.execute("INSERT OR REPLACE INTO empresa_config (id, nome, cnpj, end_linha1, end_linha2, telefone, email) VALUES (1, ?, ?, ?, ?, ?, ?)",
-                (dados.get('nome',''), dados.get('cnpj',''), dados.get('end_linha1',''), dados.get('end_linha2',''), dados.get('telefone',''), dados.get('email','')))
-            conn.commit()
-            return True
-        except sqlite3.Error as e:
-            conn.rollback()
-            logger.error(f"FALHA NA TRANSAÇÃO AO SALVAR CONFIGURAÇÕES DA EMPRESA: {e}")
-            return False
-        finally:
-            conn.close()
+        query = """
+        UPDATE empresa_config 
+        SET nome = :nome, cnpj = :cnpj, end_linha1 = :end_linha1, end_linha2 = :end_linha2, 
+            telefone = :telefone, email = :email 
+        WHERE id = 1
+        """
+        params = {
+            "nome": dados.get('nome',''),
+            "cnpj": dados.get('cnpj',''),
+            "end_linha1": dados.get('end_linha1',''),
+            "end_linha2": dados.get('end_linha2',''),
+            "telefone": dados.get('telefone',''),
+            "email": dados.get('email','')
+        }
+        return self._executar_comando(query, params)
 
     def salvar_orcamento(self, origem_arquivo: str, mao_de_obra: float, material: float, total: float, 
                         itens: List[Dict[str, Any]] = None, id_edicao: Optional[int] = None, 
                         desconto: float = 0.0, acrescimo: float = 0.0) -> Optional[int]:
-        """
-        Salva ou atualiza um orçamento completo usando TRANSAÇÃO INTERATIVA.
-        Garante que itens e mestre sejam gravados de forma atômica.
-        """
         data_atual = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        conn = self.conectar()
+        conn = None
+        cursor = None
         try:
+            conn = self.obter_conexao()
             cursor = conn.cursor()
-            cursor.execute("BEGIN TRANSACTION")
             
             if id_edicao:
-                cursor.execute("""
-                    UPDATE historico_orcamentos 
-                    SET origem_arquivo=?, total_mao_de_obra=?, total_material=?, total_geral=?, valor_desconto=?, valor_acrescimo=?, data_registro=? 
-                    WHERE id=?
-                """, (origem_arquivo, mao_de_obra, material, total, desconto, acrescimo, data_atual, id_edicao))
+                query_update = """
+                UPDATE historico_orcamentos 
+                SET origem_arquivo = :origem_arquivo, 
+                    total_mao_de_obra = :total_mao_de_obra, 
+                    total_material = :total_material, 
+                    total_geral = :total_geral, 
+                    valor_desconto = :valor_desconto, 
+                    valor_acrescimo = :valor_acrescimo 
+                WHERE id = :id
+                """
+                cursor.execute(query_update, {
+                    "origem_arquivo": origem_arquivo,
+                    "total_mao_de_obra": mao_de_obra,
+                    "total_material": material,
+                    "total_geral": total,
+                    "valor_desconto": desconto,
+                    "valor_acrescimo": acrescimo,
+                    "id": id_edicao
+                })
                 orcamento_id = id_edicao
-                cursor.execute("DELETE FROM itens_orcamento WHERE orcamento_id = ?", (orcamento_id,))
+                cursor.execute("DELETE FROM itens_orcamento WHERE orcamento_id = :id", {"id": orcamento_id})
             else:
-                cursor.execute("""
-                    INSERT INTO historico_orcamentos (data_registro, origem_arquivo, total_mao_de_obra, total_material, total_geral, valor_desconto, valor_acrescimo) 
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
-                """, (data_atual, origem_arquivo, mao_de_obra, material, total, desconto, acrescimo))
-                orcamento_id = cursor.lastrowid
+                id_var = cursor.var(oracledb.NUMBER)
+                query_insert = """
+                INSERT INTO historico_orcamentos 
+                (origem_arquivo, total_mao_de_obra, total_material, total_geral, valor_desconto, valor_acrescimo, data_registro)
+                VALUES (:origem_arquivo, :total_mao_de_obra, :total_material, :total_geral, :valor_desconto, :valor_acrescimo, :data_registro)
+                RETURNING id INTO :id_retorno
+                """
+                cursor.execute(query_insert, {
+                    "origem_arquivo": origem_arquivo,
+                    "total_mao_de_obra": mao_de_obra,
+                    "total_material": material,
+                    "total_geral": total,
+                    "valor_desconto": desconto,
+                    "valor_acrescimo": acrescimo,
+                    "data_registro": data_atual,
+                    "id_retorno": id_var
+                })
+                orcamento_id = int(id_var.getvalue()[0])
             
             if itens:
+                query_item = """
+                INSERT INTO itens_orcamento 
+                (orcamento_id, descricao, tipo, quantidade, valor_unitario, valor_total)
+                VALUES (:orcamento_id, :descricao, :tipo, :quantidade, :valor_unitario, :valor_total)
+                """
+                itens_params = []
                 for item in itens:
-                    cursor.execute("""
-                        INSERT INTO itens_orcamento (orcamento_id, descricao, tipo, quantidade, valor_unitario, valor_total) 
-                        VALUES (?, ?, ?, ?, ?, ?)
-                    """, (orcamento_id, item.get("descricao", ""), item.get("tipo", ""), 
-                          item.get("quantidade", 0), item.get("valor_unitario", 0), item.get("valor_total", 0)))
+                    itens_params.append({
+                        "orcamento_id": orcamento_id,
+                        "descricao": item.get("descricao", ""),
+                        "tipo": item.get("tipo", ""),
+                        "quantidade": float(item.get("quantidade", 0)),
+                        "valor_unitario": float(item.get("valor_unitario", 0)),
+                        "valor_total": float(item.get("valor_total", 0))
+                    })
+                cursor.executemany(query_item, itens_params)
             
             conn.commit()
-            logger.info(f"Orçamento {orcamento_id} gravado com sucesso.")
+            logger.info(f"Orçamento {orcamento_id} gravado com sucesso no Oracle Cloud.")
             return orcamento_id
-        except sqlite3.Error as e:
-            conn.rollback()
-            logger.error(f"FALHA NA TRANSAÇÃO DE ORÇAMENTO: {e}")
+        except Exception as e:
+            logger.error(f"FALHA NA TRANSAÇÃO DE ORÇAMENTO (Oracle): {e}")
+            if conn:
+                try: conn.rollback()
+                except Exception: pass
             return None
         finally:
-            conn.close()
+            if cursor: cursor.close()
+            if conn: conn.close()
 
     def obter_historico(self) -> List[Dict[str, Any]]:
-        """Retorna o histórico resumido de orçamentos salvos."""
-        try:
-            with self.conectar() as conn:
-                cursor = conn.cursor()
-                cursor.execute("SELECT id, data_registro as data, origem_arquivo as arquivo, total_geral as total, valor_desconto as desconto, valor_acrescimo as acrescimo FROM historico_orcamentos ORDER BY id DESC")
-                return [dict(row) for row in cursor.fetchall()]
-        except sqlite3.Error as e:
-            logger.error(f"Erro ao obter histórico de orçamentos: {e}")
-            return []
+        query = """
+        SELECT id, data_registro, origem_arquivo, total_geral, valor_desconto, valor_acrescimo, situacao, forma_pagamento 
+        FROM historico_orcamentos 
+        ORDER BY id DESC
+        """
+        rows = self._executar_query(query)
+        historico = []
+        for r in rows:
+            historico.append({
+                "id": r.get("id"),
+                "data": r.get("data_registro"),
+                "arquivo": r.get("origem_arquivo"),
+                "total": r.get("total_geral"),
+                "desconto": r.get("valor_desconto"),
+                "acrescimo": r.get("valor_acrescimo"),
+                "situacao": r.get("situacao") or "Aguardando",
+                "forma_pagamento": r.get("forma_pagamento") or "Pendente"
+            })
+        return historico
         
     def deletar_orcamento(self, orcamento_id: int) -> bool:
-        """Exclui um orçamento e seus itens relacionados (Cascade manual)."""
-        conn = self.conectar()
+        conn = None
+        cursor = None
         try:
+            conn = self.obter_conexao()
             cursor = conn.cursor()
-            cursor.execute("BEGIN TRANSACTION")
-            cursor.execute("DELETE FROM itens_orcamento WHERE orcamento_id = ?", (orcamento_id,))
-            cursor.execute("DELETE FROM historico_orcamentos WHERE id = ?", (orcamento_id,))
+            cursor.execute("DELETE FROM itens_orcamento WHERE orcamento_id = :id", {"id": orcamento_id})
+            cursor.execute("DELETE FROM historico_orcamentos WHERE id = :id", {"id": orcamento_id})
             conn.commit()
             return True
-        except sqlite3.Error as e:
-            conn.rollback()
+        except Exception as e:
             logger.error(f"Erro ao deletar orçamento {orcamento_id}: {e}")
+            if conn:
+                try: conn.rollback()
+                except Exception: pass
             return False
         finally:
-            conn.close()
+            if cursor: cursor.close()
+            if conn: conn.close()
+
+    def atualizar_status_pagamento(self, orcamento_id: int, situacao: str, forma_pagamento: str) -> bool:
+        query = """
+        UPDATE historico_orcamentos 
+        SET situacao = :situacao, forma_pagamento = :forma_pagamento 
+        WHERE id = :id
+        """
+        return self._executar_comando(query, {
+            "situacao": situacao,
+            "forma_pagamento": forma_pagamento,
+            "id": orcamento_id
+        })
 
     def obter_itens_do_orcamento(self, orcamento_id: int) -> List[Dict[str, Any]]:
-        """Recupera todos os itens que compõem um orçamento específico."""
-        try:
-            with self.conectar() as conn:
-                cursor = conn.cursor()
-                cursor.execute("SELECT descricao, tipo, quantidade, valor_unitario, valor_total FROM itens_orcamento WHERE orcamento_id = ?", (orcamento_id,))
-                return [dict(row) for row in cursor.fetchall()]
-        except sqlite3.Error as e:
-            logger.error(f"Erro ao obter itens do orçamento {orcamento_id}: {e}")
-            return []
+        query = """
+        SELECT descricao, tipo, quantidade, valor_unitario, valor_total 
+        FROM itens_orcamento 
+        WHERE orcamento_id = :orcamento_id
+        """
+        return self._executar_query(query, {"orcamento_id": orcamento_id})

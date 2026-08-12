@@ -52,7 +52,7 @@ export default function CatalogoPage() {
     );
   })();
 
-  const handleSalvar = useCallback(async () => {
+  const executarSalvamento = async (id: number | undefined) => {
     if (!descricao.trim() || !valor.trim()) {
       exibirToast('error', 'Preencha descrição e valor unitário.');
       return;
@@ -64,15 +64,19 @@ export default function CatalogoPage() {
       return;
     }
 
-    const sucesso = await salvarItemCatalogo(descricao.trim(), tipo, valorNum, idEdicao);
+    const sucesso = await salvarItemCatalogo(descricao.trim(), tipo, valorNum, id);
 
     if (sucesso) {
-      exibirToast('success', 'Item gravado no catálogo!');
+      exibirToast('success', id ? 'Item gravado no catálogo!' : 'Item duplicado no catálogo!');
       resetarForm();
       await carregarCatalogo();
     } else {
       exibirToast('error', 'Falha ao gravar item no banco.');
     }
+  };
+
+  const handleSalvar = useCallback(() => {
+    executarSalvamento(idEdicao);
   }, [descricao, tipo, valor, idEdicao, exibirToast, resetarForm, carregarCatalogo]);
 
   const puxarEdicao = useCallback((reg: ItemCatalogo) => {
@@ -83,9 +87,8 @@ export default function CatalogoPage() {
   }, []);
 
   const duplicarItem = useCallback(() => {
-    setIdEdicao(undefined);
-    handleSalvar();
-  }, [handleSalvar]);
+    executarSalvamento(undefined);
+  }, [descricao, tipo, valor, exibirToast, resetarForm, carregarCatalogo]);
 
   const handleExcluir = useCallback(async () => {
     if (modalExcluir === null) return;

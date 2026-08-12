@@ -1,6 +1,6 @@
 # ⚡ EletroArte: Sistema de Gestão de Orçamentos Profissionais
 
-![Versão](https://img.shields.io/badge/Versão-4.0.0-gold?style=for-the-badge) ![Status](https://img.shields.io/badge/Status-Desktop_+_Web-green?style=for-the-badge) ![Python](https://img.shields.io/badge/Python-3.x-blue?style=for-the-badge&logo=python) ![Next.js](https://img.shields.io/badge/Next.js-16-black?style=for-the-badge&logo=next.js) ![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL-3ECF8E?style=for-the-badge&logo=supabase)
+![Versão](https://img.shields.io/badge/Versão-4.0.0-gold?style=for-the-badge) ![Status](https://img.shields.io/badge/Status-Desktop_+_Web-green?style=for-the-badge) ![Python](https://img.shields.io/badge/Python-3.x-blue?style=for-the-badge&logo=python) ![Next.js](https://img.shields.io/badge/Next.js-16-black?style=for-the-badge&logo=next.js) ![Oracle Cloud](https://img.shields.io/badge/Oracle_Cloud-OCI-red?style=for-the-badge&logo=oracle)
 
 O **EletroArte** é uma ferramenta de alta performance desenvolvida para eletricistas e profissionais técnicos que buscam elevar o nível de suas propostas comerciais. O sistema une agilidade técnica com uma apresentação visual impecável para o cliente final.
 
@@ -12,7 +12,7 @@ O projeto opera em **duas plataformas independentes**:
 
 | Plataforma | Stack | Banco de Dados | Status |
 |---|---|---|---|
-| 🖥️ **Desktop** | Python + CustomTkinter | SQLite (Local) | ✅ Estável |
+| 🖥️ **Desktop** | Python + CustomTkinter | Oracle Cloud (OCI) | ✅ Estável |
 | 🌐 **Web** | Next.js 16 + React | Supabase (PostgreSQL Nuvem) | ✅ Funcional |
 
 > ⚠️ **Importante**: Os dados entre Desktop e Web são independentes. Cada plataforma possui seu próprio banco.
@@ -37,13 +37,16 @@ O sistema passou por uma auditoria completa de arquitetura focada em **Clean Cod
 - [x] **Design Premium Dark Mode** com glassmorphism, micro-animações e paleta curada.
 - [x] **Repositório GitHub** com `.gitignore` abrangente protegendo dados sensíveis (LGPD).
 
+### ✅ Evolução v4.1 — Atualizações de Usabilidade (Ambas Plataformas):
+- [x] **Busca Dinâmica de Clientes:** Implementação de campo de pesquisa em tempo real por Nome ou Telefone na aba Clientes (Desktop com debounce de 300ms e Web com filtragem reativa em memória).
+
 ---
 
 ## 🛠️ Tecnologias Utilizadas
 
 ### Desktop
 - **Interface Visual:** CustomTkinter (Design Moderno Dark Mode)
-- **Banco de Dados:** SQLite3 com Transações Atômicas Explícitas
+- **Banco de Dados:** Oracle Cloud Infrastructure (OCI) via `oracledb` Thin
 - **Relatórios & Motor de Impressão:** FPDF (Engine de alta fidelidade visual)
 - **Observabilidade:** Python Standard Logging (Formatador JSON Estruturado)
 
@@ -67,7 +70,7 @@ O sistema pode ser instalado ou levado em Pen Drives.
 ### 2. Versão Desktop — Código Fonte (Desenvolvimento)
 ```bash
 # 1. Instalar as dependências:
-pip install customtkinter fpdf pyinstaller
+pip install customtkinter fpdf pyinstaller oracledb
 
 # 2. Iniciar o sistema:
 python app.py
@@ -106,7 +109,7 @@ Sempre que uma alteração no código fonte for feita, você **deve** rodar o co
 
 1.  **🌟 Elaborar Orçamento:** Fluxo rápido de adição de itens com busca inteligente em tempo real.
 2.  **📚 Histórico:** Consulta segura em banco e re-impressão de propostas.
-3.  **👥 Clientes:** Cadastro (CRM) sanitizado.
+3.  **👥 Clientes:** Cadastro (CRM) sanitizado com filtragem dinâmica em tempo real (Nome/Telefone).
 4.  **🛒 Catálogo:** Tabela de preços com duplicação interativa.
 5.  **⚙️ Configurações:** Parametrização em banco para a folha timbrada dos PDFs.
 
@@ -117,7 +120,8 @@ Sempre que uma alteração no código fonte for feita, você **deve** rodar o co
 ```
 EletroArte/
 ├── app.py                  # Interface Desktop (CustomTkinter)
-├── database.py             # Camada de dados SQLite
+├── database.py             # Camada de dados Oracle Cloud (OCI)
+├── db_config.json          # Parâmetros de conexão do banco OCI
 ├── gerador_pdf.py          # Gerador PDF (FPDF)
 ├── orcamento_misto.py      # Modelo de estado do orçamento
 ├── logger_utils.py         # Logger estruturado Python

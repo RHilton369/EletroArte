@@ -2,12 +2,31 @@
 # EletroArte — Proteção de Dados e Artefatos
 # ============================================
 
-# === DADOS SENSÍVEIS (LGPD) ===
+# === DADOS SENSÍVEIS (LGPD) & CREDENCIAIS ===
 # Banco SQLite com dados de clientes e orçamentos
 *.db
 *.db-journal
 *.db-wal
 *.db-shm
+
+# Configurações de banco de dados e credenciais
+db_config.json
+*.env
+*.env.local
+*.env*.local
+
+# Chaves SSH, Certificados e Wallets de Conexão Nuvem (Oracle)
+Wallet_EletroArte/
+Wallet_EletroArte.zip
+*.key
+*.key.pub
+*.pem
+*.p12
+*.sso
+*.jks
+
+# Dumps e exportações de dados
+export_*.json
 
 # Logs operacionais (podem conter dados de negócio)
 error.log
@@ -29,13 +48,7 @@ build/
 web/node_modules/
 web/.next/
 web/out/
-web/.env.local
-web/.env*.local
-
-# === ENVIRONMENT / SECRETS ===
-.env
-.env.local
-.env*.local
+web/*.pdf
 
 # === OS / IDE ===
 .DS_Store
@@ -49,3 +62,4 @@ Thumbs.db
 
 # === OBSIDIAN (caso a pasta esteja no vault) ===
 .obsidian/
+
