@@ -30,6 +30,7 @@ class AppOrcamento(ctk.CTk):
         self.id_edicao_catalogo: Optional[int] = None
         self.idx_edicao_item: Optional[int] = None
         self.ambiente_ativo_nome: Optional[str] = None
+        self._bloqueio_sync_financeiro: bool = False
         
         self._definir_fontes()
         self._configurar_interface()
@@ -135,13 +136,32 @@ class AppOrcamento(ctk.CTk):
         self.lbl_material.pack(pady=8)
         
         ctk.CTkLabel(frame_resumo, text="Ajustes Finais", font=self.font_subtitulo).pack(pady=(15, 0))
-        self.entrada_desconto = ctk.CTkEntry(frame_resumo, placeholder_text="Desconto (R$)", width=240, height=38, font=self.font_entry, fg_color="#331818")
-        self.entrada_desconto.pack(pady=6, padx=15)
-        self.entrada_desconto.bind("<KeyRelease>", self._ao_alterar_financeiro)
+        
+        # Linha de Desconto: R$ e %
+        frame_desc_row = ctk.CTkFrame(frame_resumo, fg_color="transparent")
+        frame_desc_row.pack(pady=4, padx=15, fill="x")
+        self.entrada_desconto = ctk.CTkEntry(frame_desc_row, placeholder_text="Desconto (R$)", height=38, font=self.font_entry,
+                                             fg_color="#331818", border_color="#CD7F32", border_width=1)
+        self.entrada_desconto.pack(side="left", fill="x", expand=True, padx=(0, 3))
+        self.entrada_desconto.bind("<KeyRelease>", self._ao_digitar_desconto_reais)
 
-        self.entrada_acrescimo = ctk.CTkEntry(frame_resumo, placeholder_text="Acréscimo (R$)", width=240, height=38, font=self.font_entry, fg_color="#1A2F1D")
-        self.entrada_acrescimo.pack(pady=6, padx=15)
-        self.entrada_acrescimo.bind("<KeyRelease>", self._ao_alterar_financeiro)
+        self.entrada_desconto_pct = ctk.CTkEntry(frame_desc_row, placeholder_text="Desconto (%)", height=38, font=self.font_entry,
+                                                 fg_color="#331818", border_color="#CD7F32", border_width=1)
+        self.entrada_desconto_pct.pack(side="right", fill="x", expand=True, padx=(3, 0))
+        self.entrada_desconto_pct.bind("<KeyRelease>", self._ao_digitar_desconto_pct)
+
+        # Linha de Acréscimo: R$ e %
+        frame_acres_row = ctk.CTkFrame(frame_resumo, fg_color="transparent")
+        frame_acres_row.pack(pady=4, padx=15, fill="x")
+        self.entrada_acrescimo = ctk.CTkEntry(frame_acres_row, placeholder_text="Acréscimo (R$)", height=38, font=self.font_entry,
+                                              fg_color="#1A2F1D", border_color="#28A745", border_width=1)
+        self.entrada_acrescimo.pack(side="left", fill="x", expand=True, padx=(0, 3))
+        self.entrada_acrescimo.bind("<KeyRelease>", self._ao_digitar_acrescimo_reais)
+
+        self.entrada_acrescimo_pct = ctk.CTkEntry(frame_acres_row, placeholder_text="Acréscimo (%)", height=38, font=self.font_entry,
+                                                  fg_color="#1A2F1D", border_color="#28A745", border_width=1)
+        self.entrada_acrescimo_pct.pack(side="right", fill="x", expand=True, padx=(3, 0))
+        self.entrada_acrescimo_pct.bind("<KeyRelease>", self._ao_digitar_acrescimo_pct)
 
         # Campo de porcentagem para distribuir nos itens
         frame_pct = ctk.CTkFrame(frame_resumo, fg_color="transparent")
@@ -778,6 +798,7 @@ class AppOrcamento(ctk.CTk):
             if item['tipo'] != "Ambiente":
                 ctk.CTkLabel(card, text=f"R$ {item['valor_total']:,.2f}", font=ctk.CTkFont(size=16, weight="bold"), text_color="#A8D0E6").pack(side="right", padx=15)
 
+        self._recalcular_campos_porcentagem()
         self._ao_alterar_financeiro()
 
     def get_valores_ajuste(self) -> tuple:
@@ -793,6 +814,153 @@ class AppOrcamento(ctk.CTk):
         self.lbl_mao_obra.configure(text=f"Mão de Obra:\nR$ {r['total_mao_de_obra']:,.2f}")
         self.lbl_material.configure(text=f"Material:\nR$ {r['total_materiais']:,.2f}")
         self.lbl_total_geral.configure(text=f"TOTAL:\nR$ {r['total_geral']:,.2f}")
+
+    def _ao_digitar_desconto_reais(self, event: Any = None) -> None:
+        """Calcula o percentual (%) correspondente quando o usuário digita o desconto em R$."""
+        if getattr(self, '_bloqueio_sync_financeiro', False):
+            return
+        self._bloqueio_sync_financeiro = True
+        try:
+            txt = self.entrada_desconto.get().replace(",", ".").strip()
+            subtotal = self.orcamento_atual.total_servicos + self.orcamento_atual.total_produtos
+            if txt:
+                try:
+                    val = float(txt)
+                    if subtotal > 0 and val > 0:
+                        pct = (val / subtotal) * 100
+                        pct_str = f"{pct:.2f}".rstrip('0').rstrip('.') if pct != int(pct) else f"{int(pct)}"
+                        self.entrada_desconto_pct.delete(0, 'end')
+                        self.entrada_desconto_pct.insert(0, pct_str)
+                    elif val == 0:
+                        self.entrada_desconto_pct.delete(0, 'end')
+                except ValueError:
+                    pass
+            else:
+                self.entrada_desconto_pct.delete(0, 'end')
+        finally:
+            self._bloqueio_sync_financeiro = False
+        self._ao_alterar_financeiro()
+
+    def _ao_digitar_desconto_pct(self, event: Any = None) -> None:
+        """Calcula o valor em R$ correspondente quando o usuário digita o desconto em %."""
+        if getattr(self, '_bloqueio_sync_financeiro', False):
+            return
+        self._bloqueio_sync_financeiro = True
+        try:
+            txt = self.entrada_desconto_pct.get().replace(",", ".").strip()
+            subtotal = self.orcamento_atual.total_servicos + self.orcamento_atual.total_produtos
+            if txt:
+                try:
+                    pct = float(txt)
+                    if subtotal > 0 and pct > 0:
+                        val = (subtotal * pct) / 100
+                        val_str = f"{val:.2f}".rstrip('0').rstrip('.') if val != int(val) else f"{int(val)}"
+                        self.entrada_desconto.delete(0, 'end')
+                        self.entrada_desconto.insert(0, val_str)
+                    elif pct == 0:
+                        self.entrada_desconto.delete(0, 'end')
+                except ValueError:
+                    pass
+            else:
+                self.entrada_desconto.delete(0, 'end')
+        finally:
+            self._bloqueio_sync_financeiro = False
+        self._ao_alterar_financeiro()
+
+    def _ao_digitar_acrescimo_reais(self, event: Any = None) -> None:
+        """Calcula o percentual (%) correspondente quando o usuário digita o acréscimo em R$."""
+        if getattr(self, '_bloqueio_sync_financeiro', False):
+            return
+        self._bloqueio_sync_financeiro = True
+        try:
+            txt = self.entrada_acrescimo.get().replace(",", ".").strip()
+            subtotal = self.orcamento_atual.total_servicos + self.orcamento_atual.total_produtos
+            if txt:
+                try:
+                    val = float(txt)
+                    if subtotal > 0 and val > 0:
+                        pct = (val / subtotal) * 100
+                        pct_str = f"{pct:.2f}".rstrip('0').rstrip('.') if pct != int(pct) else f"{int(pct)}"
+                        self.entrada_acrescimo_pct.delete(0, 'end')
+                        self.entrada_acrescimo_pct.insert(0, pct_str)
+                    elif val == 0:
+                        self.entrada_acrescimo_pct.delete(0, 'end')
+                except ValueError:
+                    pass
+            else:
+                self.entrada_acrescimo_pct.delete(0, 'end')
+        finally:
+            self._bloqueio_sync_financeiro = False
+        self._ao_alterar_financeiro()
+
+    def _ao_digitar_acrescimo_pct(self, event: Any = None) -> None:
+        """Calcula o valor em R$ correspondente quando o usuário digita o acréscimo em %."""
+        if getattr(self, '_bloqueio_sync_financeiro', False):
+            return
+        self._bloqueio_sync_financeiro = True
+        try:
+            txt = self.entrada_acrescimo_pct.get().replace(",", ".").strip()
+            subtotal = self.orcamento_atual.total_servicos + self.orcamento_atual.total_produtos
+            if txt:
+                try:
+                    pct = float(txt)
+                    if subtotal > 0 and pct > 0:
+                        val = (subtotal * pct) / 100
+                        val_str = f"{val:.2f}".rstrip('0').rstrip('.') if val != int(val) else f"{int(val)}"
+                        self.entrada_acrescimo.delete(0, 'end')
+                        self.entrada_acrescimo.insert(0, val_str)
+                    elif pct == 0:
+                        self.entrada_acrescimo.delete(0, 'end')
+                except ValueError:
+                    pass
+            else:
+                self.entrada_acrescimo.delete(0, 'end')
+        finally:
+            self._bloqueio_sync_financeiro = False
+        self._ao_alterar_financeiro()
+
+    def _recalcular_campos_porcentagem(self) -> None:
+        """Atualiza os campos de porcentagem quando o carrinho/subtotal é alterado externamente."""
+        if getattr(self, '_bloqueio_sync_financeiro', False):
+            return
+        self._bloqueio_sync_financeiro = True
+        try:
+            subtotal = self.orcamento_atual.total_servicos + self.orcamento_atual.total_produtos
+            # Desconto
+            txt_d = self.entrada_desconto.get().replace(",", ".").strip()
+            if txt_d:
+                try:
+                    d_val = float(txt_d)
+                    if subtotal > 0 and d_val > 0:
+                        pct_d = (d_val / subtotal) * 100
+                        pct_d_str = f"{pct_d:.2f}".rstrip('0').rstrip('.') if pct_d != int(pct_d) else f"{int(pct_d)}"
+                        self.entrada_desconto_pct.delete(0, 'end')
+                        self.entrada_desconto_pct.insert(0, pct_d_str)
+                    elif d_val == 0:
+                        self.entrada_desconto_pct.delete(0, 'end')
+                except ValueError:
+                    pass
+            else:
+                self.entrada_desconto_pct.delete(0, 'end')
+
+            # Acréscimo
+            txt_a = self.entrada_acrescimo.get().replace(",", ".").strip()
+            if txt_a:
+                try:
+                    a_val = float(txt_a)
+                    if subtotal > 0 and a_val > 0:
+                        pct_a = (a_val / subtotal) * 100
+                        pct_a_str = f"{pct_a:.2f}".rstrip('0').rstrip('.') if pct_a != int(pct_a) else f"{int(pct_a)}"
+                        self.entrada_acrescimo_pct.delete(0, 'end')
+                        self.entrada_acrescimo_pct.insert(0, pct_a_str)
+                    elif a_val == 0:
+                        self.entrada_acrescimo_pct.delete(0, 'end')
+                except ValueError:
+                    pass
+            else:
+                self.entrada_acrescimo_pct.delete(0, 'end')
+        finally:
+            self._bloqueio_sync_financeiro = False
 
     def _aplicar_porcentagem_nos_itens(self) -> None:
         """Aplica permanentemente a porcentagem digitada sobre o valor_unitario de cada item do orçamento."""
@@ -828,7 +996,8 @@ class AppOrcamento(ctk.CTk):
 
     def limpar_sessao(self) -> None:
         self.orcamento_atual.limpar()
-        self.entrada_desconto.delete(0, 'end'); self.entrada_acrescimo.delete(0, 'end')
+        self.entrada_desconto.delete(0, 'end'); self.entrada_desconto_pct.delete(0, 'end')
+        self.entrada_acrescimo.delete(0, 'end'); self.entrada_acrescimo_pct.delete(0, 'end')
         self.entrada_porcentagem.delete(0, 'end')
         self.atualizar_visualizacao_carrinho(); self.entrada_cliente.set("Orçamento Avulso")
         self.id_edicao_atual = None

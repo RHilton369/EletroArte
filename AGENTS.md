@@ -96,6 +96,18 @@ Este documento atua como o registro oficial das intervenções arquiteturais e m
 - **Problema:** Ao reabrir um orçamento antigo para edição, os itens mantinham os preços unitários originais da época da criação, mesmo que o catálogo tivesse sido atualizado com novos valores. O usuário precisaria editar manualmente cada item para refletir os preços vigentes.
 - **Solução Técnica:** Implementado o método `_atualizar_precos_do_catalogo()` em `app.py`. Quando o botão "Atualizar Orçamento" é clicado (modo de edição, `id_edicao_atual is not None`), o sistema busca o catálogo completo do banco de dados, indexa por descrição (case-insensitive) e percorre todos os itens do orçamento atual. Para cada item cuja descrição coincida com um registro do catálogo e cujo `valor_unitario` esteja diferente, o preço é atualizado e o `valor_total` recalculado (`quantidade * novo_valor`). Os totais do orçamento são recalculados automaticamente e a lista visual é atualizada antes da gravação. Uma mensagem informativa exibe quantos itens foram atualizados.
 
+### 18. Campos Bidirecionais de Desconto e Acréscimo em R$ e % (GUI Desktop & Web)
+- **Problema:** Os campos de "Desconto (R$)" e "Acréscimo (R$)" operavam de forma puramente estática em reais, obrigando o usuário a calcular mentalmente ou manualmente em calculadora qual seria a porcentagem de desconto ou margem de acréscimo sobre o subtotal do orçamento.
+- **Solução Técnica:**
+  1. **Interface em Linhas Pareadas (Desktop & Web):**
+     - **Linha 1 (Desconto):** `[ Desconto (R$) ]` e `[ Desconto (%) ]` com tema escuro avermelhado (`fg_color="#331818"`, borda cobre `#CD7F32`).
+     - **Linha 2 (Acréscimo):** `[ Acréscimo (R$) ]` e `[ Acréscimo (%) ]` com tema escuro esverdeado (`fg_color="#1A2F1D"`, borda verde `#28A745`).
+  2. **Conversão Dinâmica em Tempo Real (Bidirecional):**
+     - Ao digitar o valor em R$, o percentual correspondente em % é calculado automaticamente com base no subtotal (`(R$ / Subtotal) * 100`) e formatado de forma limpa.
+     - Ao digitar a porcentagem em %, o valor correspondente em R$ é recalculado instantaneamente (`(Subtotal * %) / 100`).
+  3. **Prevenção de Loops de Eventos:** Implementada trava de sincronização (`_bloqueio_sync_financeiro`) no Tkinter e separação de handlers na Web para evitar atualizações recursivas ou travamentos de cursor.
+  4. **Sincronização com o Ciclo de Vida do Orçamento:** Os campos percentuais são recalculados automaticamente na adição/remoção de itens no carrinho (`_recalcular_campos_porcentagem`), na reidratação de orçamentos passados do histórico (`reidratar_orcamento_antigo`) e devidamente limpos na criação de um novo orçamento (`limpar_sessao`).
+
 ---
 
 ## 📋 Status da Auditoria de Qualidade
@@ -108,6 +120,7 @@ Este documento atua como o registro oficial das intervenções arquiteturais e m
 - **Interface e Layout (GUI Desktop):** ✅ Estável (Melhoria do scroll do catálogo, espaçamento de detalhes e estilização com bordas coloridas nos campos de pesquisa/descrição aplicados)
 - **Autocomplete de Clientes (GUI Desktop):** ✅ Estável (Debounce de 300ms e foco assíncrono resolvidos)
 - **Filtro de Clientes (GUI Desktop & Web):** ✅ Estável (Pesquisa dinâmica por Nome ou Telefone via debounce e filtragem local)
+- **Ajustes Finais Bidirecionais (R$ ↔ %):** ✅ Estável (Desconto e Acréscimo com conversão instantânea em tempo real)
 - **Idioma e Padronização:** ✅ 100% PT-BR preservado
 - **Limpeza do Projeto:** ✅ Concluída (Removidas dependências pesadas do Supabase do empacotamento)
 - **Sincronização de Preços (Catálogo → Orçamento):** ✅ Estável (Atualização automática ao clicar "Atualizar Orçamento")

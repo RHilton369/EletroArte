@@ -60,7 +60,9 @@ export default function OrcamentosPage() {
 
   // Ajustes financeiros
   const [descontoStr, setDescontoStr] = useState('');
+  const [descontoPctStr, setDescontoPctStr] = useState('');
   const [acrescimoStr, setAcrescimoStr] = useState('');
+  const [acrescimoPctStr, setAcrescimoPctStr] = useState('');
 
   // Edição
   const [idEdicaoAtual, setIdEdicaoAtual] = useState<number | undefined>(undefined);
@@ -127,9 +129,54 @@ export default function OrcamentosPage() {
   // Feedback
   const [toast, setToast] = useState<{ tipo: 'success' | 'error'; msg: string } | null>(null);
 
+  const subtotal = itens.reduce((acc, it) => it.tipo === 'Ambiente' ? acc : acc + it.valor_total, 0);
   const desconto = parseFloat(descontoStr.replace(',', '.') || '0') || 0;
   const acrescimo = parseFloat(acrescimoStr.replace(',', '.') || '0') || 0;
   const resumo = calcularResumo(itens, desconto, acrescimo);
+
+  const handleDescontoReaisChange = (valStr: string) => {
+    setDescontoStr(valStr);
+    const val = parseFloat(valStr.replace(',', '.')) || 0;
+    if (subtotal > 0 && val > 0) {
+      const pct = (val / subtotal) * 100;
+      setDescontoPctStr(String(Math.round(pct * 100) / 100));
+    } else {
+      setDescontoPctStr('');
+    }
+  };
+
+  const handleDescontoPctChange = (pctStr: string) => {
+    setDescontoPctStr(pctStr);
+    const pct = parseFloat(pctStr.replace(',', '.')) || 0;
+    if (subtotal > 0 && pct > 0) {
+      const val = (subtotal * pct) / 100;
+      setDescontoStr(String(Math.round(val * 100) / 100));
+    } else {
+      setDescontoStr('');
+    }
+  };
+
+  const handleAcrescimoReaisChange = (valStr: string) => {
+    setAcrescimoStr(valStr);
+    const val = parseFloat(valStr.replace(',', '.')) || 0;
+    if (subtotal > 0 && val > 0) {
+      const pct = (val / subtotal) * 100;
+      setAcrescimoPctStr(String(Math.round(pct * 100) / 100));
+    } else {
+      setAcrescimoPctStr('');
+    }
+  };
+
+  const handleAcrescimoPctChange = (pctStr: string) => {
+    setAcrescimoPctStr(pctStr);
+    const pct = parseFloat(pctStr.replace(',', '.')) || 0;
+    if (subtotal > 0 && pct > 0) {
+      const val = (subtotal * pct) / 100;
+      setAcrescimoStr(String(Math.round(val * 100) / 100));
+    } else {
+      setAcrescimoStr('');
+    }
+  };
 
   useEffect(() => {
     obterClientes().then(setClientes);
@@ -151,7 +198,18 @@ export default function OrcamentosPage() {
             setClienteSelecionado(mestre.origem_arquivo ?? 'Orçamento Avulso');
             setDescontoStr(mestre.valor_desconto ? String(mestre.valor_desconto) : '');
             setAcrescimoStr(mestre.valor_acrescimo ? String(mestre.valor_acrescimo) : '');
-            if (itensDb && itensDb.length > 0) setItens(itensDb);
+            if (itensDb && itensDb.length > 0) {
+              setItens(itensDb);
+              const sub = itensDb.reduce((acc, it) => it.tipo === 'Ambiente' ? acc : acc + it.valor_total, 0);
+              if (sub > 0 && mestre.valor_desconto) {
+                const pct = (mestre.valor_desconto / sub) * 100;
+                setDescontoPctStr(String(Math.round(pct * 100) / 100));
+              }
+              if (sub > 0 && mestre.valor_acrescimo) {
+                const pct = (mestre.valor_acrescimo / sub) * 100;
+                setAcrescimoPctStr(String(Math.round(pct * 100) / 100));
+              }
+            }
             
             // Remove o id da url sem dar refresh
             window.history.replaceState({}, '', '/orcamentos');
@@ -291,7 +349,9 @@ export default function OrcamentosPage() {
   const limparSessao = useCallback(() => {
     setItens([]);
     setDescontoStr('');
+    setDescontoPctStr('');
     setAcrescimoStr('');
+    setAcrescimoPctStr('');
     setClienteSelecionado('Orçamento Avulso');
     setIdEdicaoAtual(undefined);
     setIdxEdicaoItem(undefined);
@@ -512,11 +572,45 @@ export default function OrcamentosPage() {
 
             <div style={{ borderTop: '1px solid var(--border)', paddingTop: '16px', marginBottom: '16px' }}>
               <label className="form-label">Ajustes Finais</label>
-              <div className="form-group">
-                <input id="input-desconto" type="text" className="form-input" placeholder="Desconto (R$)" value={descontoStr} onChange={(e) => setDescontoStr(e.target.value)} style={{ background: 'rgba(51, 24, 24, 0.5)' }} />
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '8px' }}>
+                <input
+                  id="input-desconto"
+                  type="text"
+                  className="form-input"
+                  placeholder="Desconto (R$)"
+                  value={descontoStr}
+                  onChange={(e) => handleDescontoReaisChange(e.target.value)}
+                  style={{ background: 'rgba(51, 24, 24, 0.5)', borderColor: '#CD7F32' }}
+                />
+                <input
+                  id="input-desconto-pct"
+                  type="text"
+                  className="form-input"
+                  placeholder="Desconto (%)"
+                  value={descontoPctStr}
+                  onChange={(e) => handleDescontoPctChange(e.target.value)}
+                  style={{ background: 'rgba(51, 24, 24, 0.5)', borderColor: '#CD7F32' }}
+                />
               </div>
-              <div className="form-group">
-                <input id="input-acrescimo" type="text" className="form-input" placeholder="Acréscimo (R$)" value={acrescimoStr} onChange={(e) => setAcrescimoStr(e.target.value)} style={{ background: 'rgba(26, 47, 29, 0.5)' }} />
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                <input
+                  id="input-acrescimo"
+                  type="text"
+                  className="form-input"
+                  placeholder="Acréscimo (R$)"
+                  value={acrescimoStr}
+                  onChange={(e) => handleAcrescimoReaisChange(e.target.value)}
+                  style={{ background: 'rgba(26, 47, 29, 0.5)', borderColor: '#28A745' }}
+                />
+                <input
+                  id="input-acrescimo-pct"
+                  type="text"
+                  className="form-input"
+                  placeholder="Acréscimo (%)"
+                  value={acrescimoPctStr}
+                  onChange={(e) => handleAcrescimoPctChange(e.target.value)}
+                  style={{ background: 'rgba(26, 47, 29, 0.5)', borderColor: '#28A745' }}
+                />
               </div>
             </div>
 
