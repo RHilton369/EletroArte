@@ -432,53 +432,51 @@ class GeradorPDFDanfe:
 
         # Controle do Fisco, Código de Barras & Chave de Acesso (X: 127, Y: 21, W: 75, H: 27)
         pdf.rect(127, 21, 75, 27)
-        pdf.set_xy(128, 21.5); pdf.set_font("Arial", '', 4.8)
+        pdf.set_xy(128, 21.8); pdf.set_font("Arial", '', 4.8)
         pdf.cell(73, 2.2, "CONTROLE DO FISCO")
 
-        # Desenha o Código de Barras Code 128 (Y: 23.8 a 29.8, H: 6.0mm)
-        desenhar_codigo_barras_128(pdf, self.chave_acesso, x_centro=164.5, y=23.8, altura=6.0, largura_max=69.0)
+        # Desenha o Código de Barras Code 128 (Y: 24.2 a 30.7, H: 6.5mm)
+        desenhar_codigo_barras_128(pdf, self.chave_acesso, x_centro=164.5, y=24.2, altura=6.5, largura_max=69.0)
 
-        pdf.set_xy(128, 30.2); pdf.set_font("Arial", '', 4.8)
-        pdf.cell(73, 2.2, "CHAVE DE ACESSO")
-        pdf.set_xy(128, 32.2); pdf.set_font("Arial", 'B', 6.8)
+        # Retângulo interno para CHAVE DE ACESSO
+        pdf.rect(129, 31.8, 71, 8.5)
+        pdf.set_xy(130, 32.3); pdf.set_font("Arial", '', 4.8)
+        pdf.cell(69, 2.2, "CHAVE DE ACESSO")
+        pdf.set_xy(129, 35.2); pdf.set_font("Arial", 'B', 6.8)
         c = self.chave_acesso
         c_fmt = " ".join([c[i:i+4] for i in range(0, len(c), 4)])
-        pdf.cell(73, 3.2, c_fmt, align='C')
+        pdf.cell(71, 3.8, c_fmt, align='C')
         
-        pdf.set_xy(128, 35.2); pdf.set_font("Arial", '', 4.8)
-        pdf.multi_cell(73, 2.0, self._c("Consulta de autenticidade no portal nacional da NF-e\nwww.nfe.fazenda.gov.br/portal ou no site da Sefaz Autorizadora"), align='C')
-        
-        pdf.line(127, 39.2, 202, 39.2)
-        pdf.set_xy(128, 39.8); pdf.set_font("Arial", '', 4.8)
-        pdf.cell(73, 2.2, "PROTOCOLO DE AUTORIZAÇÃO DE USO")
-        pdf.set_xy(128, 42.5); pdf.set_font("Arial", '', 6.8)
-        data_prot = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
-        pdf.cell(73, 3.2, f"353220016175471 - {data_prot}", align='C')
+        pdf.set_xy(128, 41.2); pdf.set_font("Arial", '', 4.8)
+        pdf.multi_cell(73, 2.2, self._c("Consulta de autenticidade no portal nacional da NF-e\nwww.nfe.fazenda.gov.br/portal ou no site da Sefaz Autorizadora"), align='C')
 
         # 3. NATUREZA DA OPERAÇÃO (Y: 49, H: 10)
         pdf.rect(8, 49, 194, 10)
         pdf.line(8, 54, 202, 54)
-        # Row 2 vertical dividers only (Row 1 = NATUREZA spans full width)
-        pdf.line(75, 54, 75, 59); pdf.line(120, 54, 120, 59)
+        
+        # Row 1 divider at X=124: NATUREZA DA OPERAÇÃO | PROTOCOLO DE AUTORIZAÇÃO DE USO
+        pdf.line(124, 49, 124, 54)
+        pdf.set_xy(9, 49.5); pdf.set_font("Arial", '', 5); pdf.cell(113, 2.2, self._c("NATUREZA DA OPERAÇÃO"))
+        pdf.set_xy(9, 51.5); pdf.set_font("Arial", 'B', 7.5); pdf.cell(113, 2.5, self._c("PRESTAÇÃO DE SERVIÇO"))
+
+        data_prot = datetime.now().strftime("%d/%m/%Y %H:%M")
+        pdf.set_xy(125, 49.5); pdf.set_font("Arial", '', 5); pdf.cell(75, 2.2, self._c("PROTOCOLO DE AUTORIZAÇÃO DE USO"))
+        pdf.set_xy(125, 51.5); pdf.set_font("Arial", 'B', 7.5); pdf.cell(75, 2.5, f"353220016175471 - {data_prot}", align='C')
+
+        # Row 2 dividers at X=72 and X=124: INSCRIÇÃO ESTADUAL | INSCRIÇÃO ESTADUAL DO SUBST. TRIB. | CNPJ/CPF
+        pdf.line(72, 54, 72, 59)
+        pdf.line(124, 54, 124, 59)
 
         cnpj_emp = self.emp.get('cnpj', '20.807.241/0001-54')
-        if not cnpj_emp.startswith("CNPJ:"):
-            cnpj_emp_str = f"CNPJ: {cnpj_emp}"
-        else:
-            cnpj_emp_str = cnpj_emp
+        cnpj_emp_limpo = cnpj_emp.replace('CNPJ:', '').strip()
 
-        # Row 1: NATUREZA DA OPERAÇÃO (largura total, sem divisórias verticais)
-        pdf.set_xy(9, 49.5); pdf.set_font("Arial", '', 5); pdf.cell(192, 2.5, self._c("NATUREZA DA OPERAÇÃO"))
-        pdf.set_xy(9, 52); pdf.set_font("Arial", 'B', 7.5); pdf.cell(192, 3, self._c("PRESTAÇÃO DE SERVIÇO"))
+        pdf.set_xy(9, 54.5); pdf.set_font("Arial", '', 5); pdf.cell(61, 2.2, self._c("INSCRIÇÃO ESTADUAL"))
+        pdf.set_xy(9, 56.5); pdf.set_font("Arial", '', 7); pdf.cell(61, 2.5, self._c(self.emp.get('inscricao_estadual', '0771984200111').replace('.', '').replace('/', '').replace('-', '')))
 
-        # Row 2: INSCRIÇÃO ESTADUAL | INSCRIÇÃO ESTADUAL DO SUBST. TRIB. | CNPJ/CPF
-        pdf.set_xy(9, 54.5); pdf.set_font("Arial", '', 5); pdf.cell(65, 2.5, self._c("INSCRIÇÃO ESTADUAL"))
-        pdf.set_xy(9, 56.5); pdf.set_font("Arial", '', 7); pdf.cell(65, 3, self._c(self.emp.get('inscricao_estadual', '07.719.842/001-11')))
+        pdf.set_xy(73, 54.5); pdf.set_font("Arial", '', 5); pdf.cell(49, 2.2, self._c("INSCRIÇÃO ESTADUAL DO SUBST. TRIB."))
 
-        pdf.set_xy(76, 54.5); pdf.set_font("Arial", '', 5); pdf.cell(43, 2.5, self._c("INSCRIÇÃO ESTADUAL DO SUBST. TRIB."))
-
-        pdf.set_xy(121, 54.5); pdf.set_font("Arial", '', 5); pdf.cell(80, 2.5, "CNPJ / CPF")
-        pdf.set_xy(121, 56.5); pdf.set_font("Arial", 'B', 7.5); pdf.cell(80, 3, self._c(cnpj_emp_str))
+        pdf.set_xy(125, 54.5); pdf.set_font("Arial", '', 5); pdf.cell(75, 2.2, "CNPJ / CPF")
+        pdf.set_xy(125, 56.5); pdf.set_font("Arial", 'B', 7.5); pdf.cell(75, 2.5, self._c(cnpj_emp_limpo))
 
         # 4. DESTINATÁRIO / REMETENTE (Y: 60, H: 22)
         pdf.set_y(60)
@@ -535,7 +533,7 @@ class GeradorPDFDanfe:
         pdf.set_font("Arial", 'B', 6); pdf.cell(194, 3, "FATURA", ln=True)
         pdf.rect(8, 85.5, 194, 6)
         pdf.set_xy(9, 87); pdf.set_font("Arial", '', 6.5)
-        pdf.cell(192, 3, self._c(f"/ Num.: {self.orcamento_id} / V. Orig.: R$ {self._f(self.total_servicos)} / V. Desc.: R$ 0,00 / V. Liq.: R$ {self._f(self.total_servicos)}"))
+        pdf.cell(192, 3, self._c(f"/ Num.: {self.orcamento_id} / V. Orig.: {self._f(self.total_servicos)} / V. Desc.: 0,00 / V. Liq.: {self._f(self.total_servicos)}"))
 
         # 6. CÁLCULO DO IMPOSTO (Y: 92.5) — 2 Linhas conforme DANFE oficial
         pdf.set_y(92.5)
@@ -547,7 +545,7 @@ class GeradorPDFDanfe:
         for i in range(1, 5):
             pdf.line(8 + i*w_col, 95.5, 8 + i*w_col, 102)
         headers_imp = [self._c("BASE DE CÁLCULO DO ICMS"), self._c("VALOR DO ICMS"), self._c("BASE DE CÁLCULO ICMS ST"), self._c("VALOR DO ICMS ST"), "VALOR TOTAL DOS PRODUTOS"]
-        vals_imp = ["0,00", "0,00", "0,00", "0,00", self._f(self.total_servicos)]
+        vals_imp = ["0,00", "0,00", "0,00", "0,00", "0,00"]
         for i in range(5):
             pdf.set_xy(9 + i*w_col, 96); pdf.set_font("Arial", '', 5); pdf.cell(w_col-2, 2.5, headers_imp[i])
             pdf.set_xy(9 + i*w_col, 98.5); pdf.set_font("Arial", '', 7); pdf.cell(w_col-2, 3, vals_imp[i], align='R')
@@ -593,13 +591,14 @@ class GeradorPDFDanfe:
 
         # 8. DADOS DO PRODUTO / SERVIÇO (Y: 132)
         pdf.set_y(132)
-        pdf.set_font("Arial", 'B', 6); pdf.cell(194, 3, self._c("DADOS DO PRODUTO / SERVIÇO"), ln=True)
+        pdf.set_font("Arial", 'B', 6); pdf.cell(194, 3, self._c("DADOS DO PRODUTO/SERVIÇO"), ln=True)
 
         y_tbl = 135
-        # 13 colunas conforme DANFE oficial (larguras em mm = 194mm total)
-        cw = [10, 56, 12, 8, 10, 8, 12, 18, 18, 12, 10, 10, 10]
+        # 14 colunas conforme DANFE oficial (larguras em mm = 194mm total)
+        # 10 + 56 + 12 + 8 + 10 + 8 + 12 + 16 + 16 + 12 + 12 + 10 + 11 + 11 = 194mm
+        cw = [10, 56, 12, 8, 10, 8, 12, 16, 16, 12, 12, 10, 11, 11]
         cl = ["CÓDIGO", self._c("DESCRIÇÃO DO PRODUTO/SERVIÇO"), "NCM/SH", "CST", "CFOP",
-              "UNID.", "QTD.", "VLR. UNIT.", "VLR. TOTAL", "BC/ICMS", "VLR.ICMS", "ALIQ\nICMS", "ALIQ\nIPI"]
+              "UNID.", "QTD.", "VLR. UNIT.", "VLR. TOTAL", "BC ICMS", "VLR. ICMS", "VLR. IPI", "ALÍQ.\nICMS", "ALÍQ.\nIPI"]
         pdf.set_fill_color(240, 240, 240)
         pdf.set_font("Arial", 'B', 4.5)
         cx = 8
@@ -624,13 +623,14 @@ class GeradorPDFDanfe:
                 y_curr = 10
 
             qtd_num = float(item.get('quantidade', 1))
-            qtd_str = f"{qtd_num:g}".replace('.', ',')
+            qtd_str = f"{qtd_num:.4f}".replace('.', ',')
             v_unit = float(item.get('valor_unitario', 0))
+            v_unit_str = f"{v_unit:.4f}".replace('.', ',')
             v_tot = float(item.get('valor_total', 0))
 
-            vals = [str(contador), self._c(item['descricao'][:42]), "00", "00", "5933", "UN",
-                    qtd_str, self._f(v_unit), self._f(v_tot), "", "", "", ""]
-            aligns = ['C', 'L', 'C', 'C', 'C', 'C', 'C', 'R', 'R', 'R', 'R', 'C', 'C']
+            vals = [str(contador), self._c(item['descricao'][:42]), "00", "", "5933", "UN",
+                    qtd_str, v_unit_str, self._f(v_tot), "", "", "", "", ""]
+            aligns = ['C', 'L', 'C', 'C', 'C', 'C', 'R', 'R', 'R', 'R', 'R', 'R', 'C', 'C']
 
             cx = 8
             for w, val, al in zip(cw, vals, aligns):
@@ -648,24 +648,24 @@ class GeradorPDFDanfe:
         y_iss = y_curr + 4
         if y_iss > 245: pdf.add_page(); y_iss = 10
         
-        pdf.set_xy(8, y_iss); pdf.set_font("Arial", 'B', 6); pdf.cell(194, 3, "CÁLCULO DO ISSQN", ln=True)
+        pdf.set_xy(8, y_iss); pdf.set_font("Arial", 'B', 6); pdf.cell(194, 3, self._c("CÁLCULO DO ISSQN"), ln=True)
         y_iss_box = y_iss + 3
         pdf.rect(8, y_iss_box, 194, 9)
         pdf.line(56, y_iss_box, 56, y_iss_box+9)
         pdf.line(105, y_iss_box, 105, y_iss_box+9)
         pdf.line(154, y_iss_box, 154, y_iss_box+9)
 
-        pdf.set_xy(9, y_iss_box+1); pdf.set_font("Arial", '', 5); pdf.cell(46, 2.5, "INSCRIÇÃO MUNICIPAL")
-        pdf.set_xy(9, y_iss_box+4); pdf.set_font("Arial", '', 7); pdf.cell(46, 3, self._c(self.emp.get('inscricao_municipal', '07.719.842/001-11')))
+        pdf.set_xy(9, y_iss_box+1); pdf.set_font("Arial", '', 5); pdf.cell(46, 2.5, self._c("INSCRIÇÃO MUNICIPAL"))
+        pdf.set_xy(9, y_iss_box+4); pdf.set_font("Arial", '', 7); pdf.cell(46, 3, self._c(self.emp.get('inscricao_municipal', '0771984200111').replace('.', '').replace('/', '').replace('-', '')))
         
         pdf.set_xy(57, y_iss_box+1); pdf.set_font("Arial", '', 5); pdf.cell(47, 2.5, "VALOR TOTAL DOS SERVIÇOS")
-        pdf.set_xy(57, y_iss_box+4); pdf.set_font("Arial", 'B', 7); pdf.cell(46, 3, f"R$ {self._f(self.total_servicos)}", align='R')
+        pdf.set_xy(57, y_iss_box+4); pdf.set_font("Arial", 'B', 7); pdf.cell(46, 3, self._f(self.total_servicos), align='R')
 
-        pdf.set_xy(106, y_iss_box+1); pdf.set_font("Arial", '', 5); pdf.cell(47, 2.5, "BASE DE CÁLCULO DO ISSQN")
-        pdf.set_xy(106, y_iss_box+4); pdf.set_font("Arial", 'B', 7); pdf.cell(46, 3, f"R$ {self._f(self.total_servicos)}", align='R')
+        pdf.set_xy(106, y_iss_box+1); pdf.set_font("Arial", '', 5); pdf.cell(47, 2.5, self._c("BASE DE CÁLCULO DO ISSQN"))
+        pdf.set_xy(106, y_iss_box+4); pdf.set_font("Arial", 'B', 7); pdf.cell(46, 3, self._f(self.total_servicos), align='R')
 
         pdf.set_xy(155, y_iss_box+1); pdf.set_font("Arial", '', 5); pdf.cell(46, 2.5, "VALOR DO ISSQN")
-        pdf.set_xy(155, y_iss_box+4); pdf.set_font("Arial", 'B', 7); pdf.cell(45, 3, f"R$ {self._f(self.valor_issqn)}", align='R')
+        pdf.set_xy(155, y_iss_box+4); pdf.set_font("Arial", 'B', 7); pdf.cell(45, 3, self._f(self.valor_issqn), align='R')
 
         # 10. DADOS ADICIONAIS
         y_add = y_iss_box + 12
@@ -673,13 +673,13 @@ class GeradorPDFDanfe:
         pdf.set_xy(8, y_add); pdf.set_font("Arial", 'B', 6); pdf.cell(194, 3, "DADOS ADICIONAIS", ln=True)
         y_add_box = y_add + 3
         pdf.rect(8, y_add_box, 194, 18)
-        pdf.line(138, y_add_box, 138, y_add_box+18)
+        pdf.line(105, y_add_box, 105, y_add_box+18)
         
-        pdf.set_xy(9, y_add_box+1); pdf.set_font("Arial", '', 5); pdf.cell(128, 2.5, "INFORMAÇÕES COMPLEMENTARES")
+        pdf.set_xy(9, y_add_box+1); pdf.set_font("Arial", '', 5); pdf.cell(95, 2.5, "INFORMAÇÕES COMPLEMENTARES")
         pdf.set_xy(9, y_add_box+4); pdf.set_font("Arial", '', 6.5)
-        pdf.multi_cell(128, 3, self._c(f"* SERVIÇOS DE MANUTENÇÃO E INSTALAÇÃO ELÉTRICA\nTotal aproximado de tributos municipais/estaduais ({self.aliquota_nf:.2f}%): R$ {self._f(self.valor_issqn)}\nDocumento de Espelho DANFE emitido pelo sistema EletroArte para simples conferência/prestação de contas."))
+        pdf.multi_cell(95, 3, self._c(f"* SERVIÇOS DE MANUTENÇÃO E INSTALAÇÃO ELÉTRICA\nTotal aproximado de tributos federais, estaduais e municipais: {self._f(self.valor_issqn)}"))
 
-        pdf.set_xy(139, y_add_box+1); pdf.set_font("Arial", '', 5); pdf.cell(62, 2.5, "RESERVADO AO FISCO")
+        pdf.set_xy(106, y_add_box+1); pdf.set_font("Arial", '', 5); pdf.cell(95, 2.5, "RESERVADO AO FISCO")
 
         pdf.output(caminho_salvamento)
         logger.info(f"PDF DANFE gerado com sucesso: {caminho_salvamento}")

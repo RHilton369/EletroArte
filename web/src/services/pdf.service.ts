@@ -462,34 +462,36 @@ export async function gerarPDFDanfe(dados: DadosDanfePDF): Promise<void> {
     pdf.text('CONTROLE DO FISCO', 129, 23.5);
 
     // Código de Barras Code 128
-    desenharCodigoBarras128(pdf, chave, 164.5, 23.8, 6.0, 69.0);
+    desenharCodigoBarras128(pdf, chave, 164.5, 24.2, 6.5, 69.0);
 
+    // Retângulo interno para CHAVE DE ACESSO
+    pdf.rect(129, 31.8, 71, 8.5);
     pdf.setFontSize(4.8); pdf.setFont('helvetica', 'normal');
-    pdf.text('CHAVE DE ACESSO', 129, 31.8);
+    pdf.text('CHAVE DE ACESSO', 131, 33.8);
     pdf.setFontSize(6.8); pdf.setFont('helvetica', 'bold');
-    pdf.text(cFmt, 164.5, 34.5, { align: 'center' });
+    pdf.text(cFmt, 164.5, 38.2, { align: 'center' });
     pdf.setFontSize(4.8); pdf.setFont('helvetica', 'normal');
-    pdf.text('Consulta de autenticidade no portal nacional da NF-e\nwww.nfe.fazenda.gov.br/portal ou no site da Sefaz Autorizadora', 164.5, 37.5, { align: 'center' });
-    pdf.line(127, 41.5, 202, 41.5);
-    pdf.setFontSize(4.8);
-    pdf.text('PROTOCOLO DE AUTORIZAÇÃO DE USO', 129, 43.8);
-    pdf.setFontSize(6.8);
-    pdf.text(`353220016175471 - ${dtEmissao} ${hrEmissao}`, 164.5, 46.8, { align: 'center' });
+    pdf.text('Consulta de autenticidade no portal nacional da NF-e\nwww.nfe.fazenda.gov.br/portal ou no site da Sefaz Autorizadora', 164.5, 43.5, { align: 'center' });
 
     // 3. NATUREZA DA OPERAÇÃO
     pdf.rect(8, 49, 194, 10);
     pdf.line(8, 54, 202, 54);
-    pdf.line(75, 54, 75, 59); pdf.line(120, 54, 120, 59);
-    const cnpjEmpStr = (emp.cnpj ?? '20.807.241/0001-54').startsWith('CNPJ:') ? emp.cnpj! : `CNPJ: ${emp.cnpj ?? '20.807.241/0001-54'}`;
-    // Row 1: NATUREZA DA OPERAÇÃO (largura total, sem divisórias verticais)
-    pdf.setFontSize(5); pdf.setFont('helvetica', 'normal'); pdf.text('NATUREZA DA OPERAÇÃO', 9, 52);
+    // Row 1 divider at X=124: NATUREZA DA OPERAÇÃO | PROTOCOLO DE AUTORIZAÇÃO DE USO
+    pdf.line(124, 49, 124, 54);
+    pdf.setFontSize(5); pdf.setFont('helvetica', 'normal'); pdf.text('NATUREZA DA OPERAÇÃO', 9, 51.5);
     pdf.setFontSize(7.5); pdf.setFont('helvetica', 'bold'); pdf.text('PRESTAÇÃO DE SERVIÇO', 9, 53.5);
-    // Row 2: INSCRIÇÃO ESTADUAL | INSCRIÇÃO ESTADUAL DO SUBST. TRIB. | CNPJ/CPF
+
+    pdf.setFontSize(5); pdf.setFont('helvetica', 'normal'); pdf.text('PROTOCOLO DE AUTORIZAÇÃO DE USO', 125, 51.5);
+    pdf.setFontSize(7.5); pdf.setFont('helvetica', 'bold'); pdf.text(`353220016175471 - ${dtEmissao} ${hrEmissao}`, 163, 53.5, { align: 'center' });
+
+    // Row 2 dividers at X=72 and X=124: INSCRIÇÃO ESTADUAL | INSCRIÇÃO ESTADUAL DO SUBST. TRIB. | CNPJ/CPF
+    pdf.line(72, 54, 72, 59); pdf.line(124, 54, 124, 59);
+    const cnpjEmpLimpo = (emp.cnpj ?? '20.807.241/0001-54').replace(/CNPJ:/i, '').trim();
     pdf.setFontSize(5); pdf.setFont('helvetica', 'normal'); pdf.text('INSCRIÇÃO ESTADUAL', 9, 56.5);
-    pdf.setFontSize(7); pdf.text(emp.inscricao_estadual ?? '07.719.842/001-11', 9, 58.5);
-    pdf.setFontSize(5); pdf.text('INSCRIÇÃO ESTADUAL DO SUBST. TRIB.', 76, 56.5);
-    pdf.setFontSize(5); pdf.text('CNPJ / CPF', 121, 56.5);
-    pdf.setFontSize(7.5); pdf.setFont('helvetica', 'bold'); pdf.text(cnpjEmpStr, 121, 58.5);
+    pdf.setFontSize(7); pdf.text((emp.inscricao_estadual ?? '0771984200111').replace(/\D/g, ''), 9, 58.5);
+    pdf.setFontSize(5); pdf.text('INSCRIÇÃO ESTADUAL DO SUBST. TRIB.', 73, 56.5);
+    pdf.setFontSize(5); pdf.text('CNPJ / CPF', 125, 56.5);
+    pdf.setFontSize(7.5); pdf.setFont('helvetica', 'bold'); pdf.text(cnpjEmpLimpo, 125, 58.5);
 
     // 4. DESTINATÁRIO / REMETENTE
     pdf.setFontSize(6); pdf.setFont('helvetica', 'bold');
@@ -533,7 +535,7 @@ export async function gerarPDFDanfe(dados: DadosDanfePDF): Promise<void> {
     pdf.setFontSize(6); pdf.setFont('helvetica', 'bold'); pdf.text('FATURA', 8, 85);
     pdf.rect(8, 85.5, 194, 6);
     pdf.setFontSize(6.5); pdf.setFont('helvetica', 'normal');
-    pdf.text(`/ Num.: ${idOrc} / V. Orig.: R$ ${formatarBRL(dados.totalServicos)} / V. Desc.: R$ 0,00 / V. Liq.: R$ ${formatarBRL(dados.totalServicos)}`, 9, 89.5);
+    pdf.text(`/ Num.: ${idOrc} / V. Orig.: ${formatarBRL(dados.totalServicos)} / V. Desc.: 0,00 / V. Liq.: ${formatarBRL(dados.totalServicos)}`, 9, 89.5);
 
     // 6. CÁLCULO DO IMPOSTO — 2 Linhas conforme DANFE oficial
     pdf.setFontSize(6); pdf.setFont('helvetica', 'bold'); pdf.text('CÁLCULO DO IMPOSTO', 8, 94.5);
@@ -543,7 +545,7 @@ export async function gerarPDFDanfe(dados: DadosDanfePDF): Promise<void> {
     const wC = 194 / 5.0;
     for (let i = 1; i < 5; i++) pdf.line(8 + i * wC, 95.5, 8 + i * wC, 102);
     const hImp = ['BASE DE CÁLCULO DO ICMS', 'VALOR DO ICMS', 'BASE DE CÁLCULO ICMS ST', 'VALOR DO ICMS ST', 'VALOR TOTAL DOS PRODUTOS'];
-    const vImp = ['0,00', '0,00', '0,00', '0,00', formatarBRL(dados.totalServicos)];
+    const vImp = ['0,00', '0,00', '0,00', '0,00', '0,00'];
     for (let i = 0; i < 5; i++) {
       pdf.setFontSize(5); pdf.setFont('helvetica', 'normal'); pdf.text(hImp[i], 9 + i * wC, 98);
       pdf.setFontSize(7); pdf.text(vImp[i], 8 + (i + 1) * wC - 2, 101, { align: 'right' });
@@ -585,11 +587,11 @@ export async function gerarPDFDanfe(dados: DadosDanfePDF): Promise<void> {
       pdf.text(lbl, 9 + i * wR3, 127.5);
     });
 
-    // 8. DADOS DO PRODUTO / SERVIÇO — 13 colunas
-    pdf.setFontSize(6); pdf.setFont('helvetica', 'bold'); pdf.text('DADOS DO PRODUTO / SERVIÇO', 8, 134);
+    // 8. DADOS DO PRODUTO/SERVIÇO — 14 colunas
+    pdf.setFontSize(6); pdf.setFont('helvetica', 'bold'); pdf.text('DADOS DO PRODUTO/SERVIÇO', 8, 134);
     let yIt = 135;
-    const cw = [10, 56, 12, 8, 10, 8, 12, 18, 18, 12, 10, 10, 10];
-    const clLabels = ['CÓDIGO', 'DESCRIÇÃO DO PRODUTO/SERVIÇO', 'NCM/SH', 'CST', 'CFOP', 'UNID.', 'QTD.', 'VLR. UNIT.', 'VLR. TOTAL', 'BC/ICMS', 'VLR.ICMS', 'ALIQ\nICMS', 'ALIQ\nIPI'];
+    const cw = [10, 56, 12, 8, 10, 8, 12, 16, 16, 12, 12, 10, 11, 11];
+    const clLabels = ['CÓDIGO', 'DESCRIÇÃO DO PRODUTO/SERVIÇO', 'NCM/SH', 'CST', 'CFOP', 'UNID.', 'QTD.', 'VLR. UNIT.', 'VLR. TOTAL', 'BC ICMS', 'VLR. ICMS', 'VLR. IPI', 'ALÍQ.\nICMS', 'ALÍQ.\nIPI'];
     pdf.setFillColor(240, 240, 240);
     pdf.setFontSize(4.5); pdf.setFont('helvetica', 'bold');
     let cx = 8;
@@ -613,10 +615,14 @@ export async function gerarPDFDanfe(dados: DadosDanfePDF): Promise<void> {
       if (item.tipo === 'Ambiente') continue;
       if (yIt > 235) pdf.addPage();
 
-      const qtdStr = String(item.quantidade).replace('.', ',');
-      const vals = [String(itemCod), item.descricao.substring(0, 42), '00', '00', '5933', 'UN',
-        qtdStr, formatarBRL(item.valor_unitario), formatarBRL(item.valor_total), '', '', '', ''];
-      const aligns: Array<'center' | 'left' | 'right'> = ['center', 'left', 'center', 'center', 'center', 'center', 'center', 'right', 'right', 'right', 'right', 'center', 'center'];
+      const qtdNum = Number(item.quantidade) || 1;
+      const qtdStr = qtdNum.toFixed(4).replace('.', ',');
+      const vUnit = Number(item.valor_unitario) || 0;
+      const vUnitStr = vUnit.toFixed(4).replace('.', ',');
+
+      const vals = [String(itemCod), item.descricao.substring(0, 42), '00', '', '5933', 'UN',
+        qtdStr, vUnitStr, formatarBRL(item.valor_total), '', '', '', '', ''];
+      const aligns: Array<'center' | 'left' | 'right'> = ['center', 'left', 'center', 'center', 'center', 'center', 'right', 'right', 'right', 'right', 'right', 'right', 'center', 'center'];
 
       let rx = 8;
       cw.forEach((w, idx) => {
@@ -642,16 +648,16 @@ export async function gerarPDFDanfe(dados: DadosDanfePDF): Promise<void> {
     pdf.line(154, yIssBox, 154, yIssBox + 9);
 
     pdf.setFontSize(5); pdf.setFont('helvetica', 'normal'); pdf.text('INSCRIÇÃO MUNICIPAL', 9, yIssBox + 3.5);
-    pdf.setFontSize(7); pdf.text(emp.inscricao_municipal ?? '07.719.842/001-11', 9, yIssBox + 7);
+    pdf.setFontSize(7); pdf.text((emp.inscricao_municipal ?? '0771984200111').replace(/\D/g, ''), 9, yIssBox + 7);
 
     pdf.setFontSize(5); pdf.text('VALOR TOTAL DOS SERVIÇOS', 57, yIssBox + 3.5);
-    pdf.setFontSize(7); pdf.setFont('helvetica', 'bold'); pdf.text(`R$ ${formatarBRL(dados.totalServicos)}`, 103, yIssBox + 7, { align: 'right' });
+    pdf.setFontSize(7); pdf.setFont('helvetica', 'bold'); pdf.text(formatarBRL(dados.totalServicos), 103, yIssBox + 7, { align: 'right' });
 
     pdf.setFontSize(5); pdf.setFont('helvetica', 'normal'); pdf.text('BASE DE CÁLCULO DO ISSQN', 106, yIssBox + 3.5);
-    pdf.setFontSize(7); pdf.setFont('helvetica', 'bold'); pdf.text(`R$ ${formatarBRL(dados.totalServicos)}`, 152, yIssBox + 7, { align: 'right' });
+    pdf.setFontSize(7); pdf.setFont('helvetica', 'bold'); pdf.text(formatarBRL(dados.totalServicos), 152, yIssBox + 7, { align: 'right' });
 
     pdf.setFontSize(5); pdf.setFont('helvetica', 'normal'); pdf.text('VALOR DO ISSQN', 155, yIssBox + 3.5);
-    pdf.setFontSize(7); pdf.setFont('helvetica', 'bold'); pdf.text(`R$ ${formatarBRL(valIssqn)}`, 200, yIssBox + 7, { align: 'right' });
+    pdf.setFontSize(7); pdf.setFont('helvetica', 'bold'); pdf.text(formatarBRL(valIssqn), 200, yIssBox + 7, { align: 'right' });
 
     // 10. DADOS ADICIONAIS
     let yAdd = yIssBox + 12;
@@ -659,13 +665,13 @@ export async function gerarPDFDanfe(dados: DadosDanfePDF): Promise<void> {
     pdf.setFontSize(6); pdf.setFont('helvetica', 'bold'); pdf.text('DADOS ADICIONAIS', 8, yAdd);
     const yAddBox = yAdd + 3;
     pdf.rect(8, yAddBox, 194, 18);
-    pdf.line(138, yAddBox, 138, yAddBox + 18);
+    pdf.line(105, yAddBox, 105, yAddBox + 18);
 
     pdf.setFontSize(5); pdf.setFont('helvetica', 'normal'); pdf.text('INFORMAÇÕES COMPLEMENTARES', 9, yAddBox + 3.5);
     pdf.setFontSize(6.5);
-    pdf.text(`* SERVIÇOS DE MANUTENÇÃO E INSTALAÇÃO ELÉTRICA\nTotal aproximado de tributos municipais/estaduais (${aliqNf.toFixed(2)}%): R$ ${formatarBRL(valIssqn)}\nDocumento de Espelho DANFE emitido pelo sistema EletroArte para simples conferência/prestação de contas.`, 9, yAddBox + 7.5);
+    pdf.text(`* SERVIÇOS DE MANUTENÇÃO E INSTALAÇÃO ELÉTRICA\nTotal aproximado de tributos federais, estaduais e municipais: ${formatarBRL(valIssqn)}`, 9, yAddBox + 7.5);
 
-    pdf.setFontSize(5); pdf.text('RESERVADO AO FISCO', 139, yAddBox + 3.5);
+    pdf.setFontSize(5); pdf.text('RESERVADO AO FISCO', 106, yAddBox + 3.5);
 
     pdf.save(`DANFE_${numNf}_${dados.cliente.replace(/\s+/g, '_')}.pdf`);
     log.info(`DANFE gerado e baixado para o cliente: ${dados.cliente}`);
