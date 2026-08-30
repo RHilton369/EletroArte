@@ -418,7 +418,7 @@ export async function gerarPDFDanfe(dados: DadosDanfePDF): Promise<void> {
 
     pdf.rect(154, 6, 48, 12);
     pdf.setFontSize(8); pdf.setFont('helvetica', 'bold');
-    pdf.text('NFS-e', 178, 9.5, { align: 'center' });
+    pdf.text('NF-e', 178, 9.5, { align: 'center' });
     pdf.setFontSize(9);
     pdf.text(`Nº ${numNf}`, 178, 13.5, { align: 'center' });
     pdf.setFontSize(7); pdf.setFont('helvetica', 'normal');
@@ -465,13 +465,13 @@ export async function gerarPDFDanfe(dados: DadosDanfePDF): Promise<void> {
     desenharCodigoBarras128(pdf, chave, 164.5, 24.2, 6.5, 69.0);
 
     // Retângulo interno para CHAVE DE ACESSO
-    pdf.rect(129, 31.8, 71, 8.5);
+    pdf.rect(129, 31.5, 71, 7.2);
     pdf.setFontSize(4.8); pdf.setFont('helvetica', 'normal');
-    pdf.text('CHAVE DE ACESSO', 131, 33.8);
-    pdf.setFontSize(6.8); pdf.setFont('helvetica', 'bold');
-    pdf.text(cFmt, 164.5, 38.2, { align: 'center' });
-    pdf.setFontSize(4.8); pdf.setFont('helvetica', 'normal');
-    pdf.text('Consulta de autenticidade no portal nacional da NF-e\nwww.nfe.fazenda.gov.br/portal ou no site da Sefaz Autorizadora', 164.5, 43.5, { align: 'center' });
+    pdf.text('CHAVE DE ACESSO', 131, 33.5);
+    pdf.setFontSize(7.0); pdf.setFont('helvetica', 'bold');
+    pdf.text(cFmt, 164.5, 37.2, { align: 'center' });
+    pdf.setFontSize(5.5); pdf.setFont('times', 'normal');
+    pdf.text('Consulta de autenticidade no portal nacional da\nNF-e www.nfe.fazenda.gov.br/portal ou no site\nda Sefaz Autorizadora', 164.5, 41.5, { align: 'center' });
 
     // 3. NATUREZA DA OPERAÇÃO
     pdf.rect(8, 49, 194, 10);

@@ -363,7 +363,7 @@ class GeradorPDFDanfe:
 
         pdf.rect(154, 6, 48, 12)
         pdf.set_xy(154, 7.5); pdf.set_font("Arial", 'B', 8)
-        pdf.cell(48, 3, "NFS-e", align='C')
+        pdf.cell(48, 3, "NF-e", align='C')
         pdf.set_xy(154, 11); pdf.set_font("Arial", 'B', 9)
         pdf.cell(48, 4, self._c(f"Nº {self.numero_nf}"), align='C')
         pdf.set_xy(154, 15); pdf.set_font("Arial", '', 7)
@@ -439,16 +439,16 @@ class GeradorPDFDanfe:
         desenhar_codigo_barras_128(pdf, self.chave_acesso, x_centro=164.5, y=24.2, altura=6.5, largura_max=69.0)
 
         # Retângulo interno para CHAVE DE ACESSO
-        pdf.rect(129, 31.8, 71, 8.5)
-        pdf.set_xy(130, 32.3); pdf.set_font("Arial", '', 4.8)
-        pdf.cell(69, 2.2, "CHAVE DE ACESSO")
-        pdf.set_xy(129, 35.2); pdf.set_font("Arial", 'B', 6.8)
+        pdf.rect(129, 31.5, 71, 7.2)
+        pdf.set_xy(130, 31.8); pdf.set_font("Arial", '', 4.8)
+        pdf.cell(69, 2.0, "CHAVE DE ACESSO")
+        pdf.set_xy(129, 34.5); pdf.set_font("Arial", 'B', 7.0)
         c = self.chave_acesso
         c_fmt = " ".join([c[i:i+4] for i in range(0, len(c), 4)])
-        pdf.cell(71, 3.8, c_fmt, align='C')
+        pdf.cell(71, 3.5, c_fmt, align='C')
         
-        pdf.set_xy(128, 41.2); pdf.set_font("Arial", '', 4.8)
-        pdf.multi_cell(73, 2.2, self._c("Consulta de autenticidade no portal nacional da NF-e\nwww.nfe.fazenda.gov.br/portal ou no site da Sefaz Autorizadora"), align='C')
+        pdf.set_xy(128, 39.5); pdf.set_font("Times", '', 5.5)
+        pdf.multi_cell(73, 2.3, self._c("Consulta de autenticidade no portal nacional da\nNF-e www.nfe.fazenda.gov.br/portal ou no site\nda Sefaz Autorizadora"), align='C')
 
         # 3. NATUREZA DA OPERAÇÃO (Y: 49, H: 10)
         pdf.rect(8, 49, 194, 10)
