@@ -144,6 +144,10 @@ Este documento atua como o registro oficial das intervenções arquiteturais e m
   4. **Tabela de Produtos com 14 Colunas Oficiais:** Atualizada para 14 colunas completas (`CÓDIGO`, `DESCRIÇÃO DO PRODUTO/SERVIÇO`, `NCM/SH`, `CST`, `CFOP`, `UNID.`, `QTD.`, `VLR. UNIT.`, `VLR. TOTAL`, `BC ICMS`, `VLR. ICMS`, `VLR. IPI`, `ALÍQ. ICMS`, `ALÍQ. IPI`), com 4 casas decimais para `QTD.` e `VLR. UNIT.` (`70,0000` e `46,0000`), sem o prefixo "R$".
   5. **Padronização Monetária dos Blocos:** Removido o prefixo "R$" em Fatura, Imposto, ISSQN e Dados Adicionais, seguindo o padrão oficial da DANFE.
 
+### 23. Correção de Resiliência a Dados Nulos no Gerador DANFE (GUI Desktop)
+- **Problema:** Ao gerar o DANFE para orçamentos cujos clientes ou configurações da empresa possuíam colunas vazias (`None` no banco de dados, como `inscricao_estadual`, `inscricao_municipal`, `cpf_cnpj` ou `endereco`), o Python disparava `AttributeError: 'NoneType' object has no attribute 'replace'`.
+- **Solução Técnica:** Blindados todos os acessos a propriedades do cliente e da empresa com fallback seguro (`str(...) or ''`) antes da execução de métodos de sanitização de strings (`.replace()`, `.strip()`), garantindo que o PDF seja gerado sem falhas mesmo com dados cadastrais incompletos.
+
 ---
 
 ## 📋 Status da Auditoria de Qualidade
