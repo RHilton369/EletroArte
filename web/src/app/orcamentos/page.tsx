@@ -58,11 +58,13 @@ export default function OrcamentosPage() {
   const [resultadosBusca, setResultadosBusca] = useState<ItemCatalogo[]>([]);
   const timerBuscaRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Ajustes financeiros
+  // Ajustes financeiros e Nota Fiscal
   const [descontoStr, setDescontoStr] = useState('');
   const [descontoPctStr, setDescontoPctStr] = useState('');
   const [acrescimoStr, setAcrescimoStr] = useState('');
   const [acrescimoPctStr, setAcrescimoPctStr] = useState('');
+  const [emitirNf, setEmitirNf] = useState(false);
+  const [aliquotaNfStr, setAliquotaNfStr] = useState('6.0');
 
   // Edição
   const [idEdicaoAtual, setIdEdicaoAtual] = useState<number | undefined>(undefined);
@@ -114,7 +116,6 @@ export default function OrcamentosPage() {
       const novoIndex = index + direcao;
 
       if (novoIndex >= 0 && novoIndex < copia.length) {
-        // Bloqueia se for item comum tentando ir para a posição 0 enquanto a posição 0 é um Ambiente
         if (itemAtual.tipo !== 'Ambiente' && novoIndex === 0 && copia[0].tipo === 'Ambiente') {
           return prev;
         }
@@ -133,6 +134,8 @@ export default function OrcamentosPage() {
   const desconto = parseFloat(descontoStr.replace(',', '.') || '0') || 0;
   const acrescimo = parseFloat(acrescimoStr.replace(',', '.') || '0') || 0;
   const resumo = calcularResumo(itens, desconto, acrescimo);
+  const aliqNf = parseFloat(aliquotaNfStr.replace(',', '.') || '6.0') || 6.0;
+  const impostoNfVal = (resumo.subtotal * aliqNf) / 100;
 
   const handleDescontoReaisChange = (valStr: string) => {
     setDescontoStr(valStr);
@@ -198,6 +201,8 @@ export default function OrcamentosPage() {
             setClienteSelecionado(mestre.origem_arquivo ?? 'Orçamento Avulso');
             setDescontoStr(mestre.valor_desconto ? String(mestre.valor_desconto) : '');
             setAcrescimoStr(mestre.valor_acrescimo ? String(mestre.valor_acrescimo) : '');
+            setEmitirNf(!!mestre.emitir_nf);
+            if (mestre.aliquota_nf) setAliquotaNfStr(String(mestre.aliquota_nf));
             if (itensDb && itensDb.length > 0) {
               setItens(itensDb);
               const sub = itensDb.reduce((acc, it) => it.tipo === 'Ambiente' ? acc : acc + it.valor_total, 0);
@@ -211,10 +216,7 @@ export default function OrcamentosPage() {
               }
             }
             
-            // Remove o id da url sem dar refresh
             window.history.replaceState({}, '', '/orcamentos');
-            
-            // Mensagem precisa ser lançada logo após o estado inicial
             setToast({ tipo: 'success', msg: `Orçamento #${id} carregado para edição.` });
             setTimeout(() => setToast(null), 3000);
           }
@@ -228,7 +230,6 @@ export default function OrcamentosPage() {
     setTimeout(() => setToast(null), 3000);
   }, []);
 
-  // Busca com debounce
   const aoBuscarCatalogo = useCallback((termo: string) => {
     setTermoBusca(termo);
     if (timerBuscaRef.current) clearTimeout(timerBuscaRef.current);
@@ -359,6 +360,7 @@ export default function OrcamentosPage() {
     setQuantidade('');
     setValorUnitario('');
     setAmbienteAtivoNome(null);
+    setEmitirNf(false);
   }, []);
 
   const handleSalvar = useCallback(async () => {
@@ -375,7 +377,10 @@ export default function OrcamentosPage() {
       itens,
       idEdicaoAtual,
       desconto,
-      acrescimo
+      acrescimo,
+      emitirNf,
+      aliqNf,
+      impostoNfVal
     );
 
     if (idDb) {
@@ -384,7 +389,7 @@ export default function OrcamentosPage() {
     } else {
       exibirToast('error', 'Falha ao gravar orçamento. Verifique os logs.');
     }
-  }, [resumo, itens, clienteSelecionado, idEdicaoAtual, desconto, acrescimo, exibirToast, limparSessao]);
+  }, [resumo, itens, clienteSelecionado, idEdicaoAtual, desconto, acrescimo, emitirNf, aliqNf, impostoNfVal, exibirToast, limparSessao]);
 
   const handleGerarPDF = useCallback(async () => {
     if (resumo.quantidade_itens === 0) {
@@ -408,13 +413,43 @@ export default function OrcamentosPage() {
         total: resumo.total_geral,
         empresa,
         orcamentoId: idEdicaoAtual,
+        emitirNf,
+        aliquotaNf: aliqNf,
+        valorImpostoNf: impostoNfVal,
       });
       exibirToast('success', 'PDF gerado com sucesso!');
     } catch (erro) {
       log.error('Falha ao gerar PDF', erro);
       exibirToast('error', 'Falha ao gerar PDF.');
     }
-  }, [resumo, itens, clienteSelecionado, idEdicaoAtual, desconto, acrescimo, exibirToast]);
+  }, [resumo, itens, clienteSelecionado, idEdicaoAtual, desconto, acrescimo, emitirNf, aliqNf, impostoNfVal, exibirToast]);
+
+  const handleGerarDanfe = useCallback(async () => {
+    if (resumo.quantidade_itens === 0) {
+      exibirToast('error', 'Adicione itens antes de gerar a DANFE.');
+      return;
+    }
+
+    const fichaCliente = await obterClientePorNome(clienteSelecionado);
+    const empresa = await obterDadosEmpresa();
+
+    try {
+      const { gerarPDFDanfe } = await import('@/services/pdf.service');
+      await gerarPDFDanfe({
+        cliente: clienteSelecionado || 'Orçamento Avulso',
+        fichaCliente: (fichaCliente as unknown as Record<string, string>) ?? {},
+        itens,
+        totalServicos: resumo.subtotal,
+        empresa,
+        orcamentoId: idEdicaoAtual,
+        aliquotaNf: aliqNf,
+      });
+      exibirToast('success', 'DANFE gerado com sucesso!');
+    } catch (erro) {
+      log.error('Falha ao gerar DANFE', erro);
+      exibirToast('error', 'Falha ao gerar DANFE.');
+    }
+  }, [resumo, itens, clienteSelecionado, idEdicaoAtual, aliqNf, exibirToast]);
 
   return (
     <>
@@ -612,6 +647,34 @@ export default function OrcamentosPage() {
                   style={{ background: 'rgba(26, 47, 29, 0.5)', borderColor: '#28A745' }}
                 />
               </div>
+
+              {/* Opção de Nota Fiscal */}
+              <div style={{ marginTop: '14px', paddingTop: '12px', borderTop: '1px solid var(--border)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', color: 'var(--accent-blue)', fontWeight: 'bold', fontSize: '14px' }}>
+                    <input
+                      type="checkbox"
+                      checked={emitirNf}
+                      onChange={(e) => setEmitirNf(e.target.checked)}
+                      style={{ width: '16px', height: '16px', cursor: 'pointer' }}
+                    />
+                    Emitir NF?
+                  </label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="Alíq. (%)"
+                    value={aliquotaNfStr}
+                    onChange={(e) => setAliquotaNfStr(e.target.value)}
+                    style={{ width: '85px', textAlign: 'center', padding: '6px' }}
+                  />
+                </div>
+                {emitirNf && (
+                  <div style={{ fontSize: '13px', color: 'var(--accent-gold)', textAlign: 'center', marginTop: '6px', fontWeight: 'bold' }}>
+                    Imposto NF ({aliqNf}%): R$ {formatarBRL(impostoNfVal)}
+                  </div>
+                )}
+              </div>
             </div>
 
             <div style={{ textAlign: 'center', padding: '16px 0', borderTop: '1px solid var(--border)' }}>
@@ -625,6 +688,9 @@ export default function OrcamentosPage() {
           </button>
           <button id="btn-gerar-pdf" className="btn btn-coral btn-full" onClick={handleGerarPDF} style={{ padding: '14px' }}>
             📄 Gerar Recibo PDF
+          </button>
+          <button id="btn-gerar-danfe" className="btn btn-primary btn-full" onClick={handleGerarDanfe} style={{ padding: '14px', background: '#1E3A8A' }}>
+            📄 Espelho DANFE (NF-e)
           </button>
           <button id="btn-limpar-sessao" className="btn btn-danger btn-full" onClick={limparSessao}>
             Esvaziar Lista

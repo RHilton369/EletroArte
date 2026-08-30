@@ -35,7 +35,8 @@ class GeradorPDFOrcamento:
     def __init__(self, cliente: str, ficha_cliente: Optional[Dict[str, Any]], 
                  itens: List[Dict[str, Any]], mao_de_obra: float, material: float, 
                  subtotal: float, desconto: float, acrescimo: float, total: float, 
-                 empresa_dict: Optional[Dict[str, Any]] = None, orcamento_id: Optional[int] = None):
+                 empresa_dict: Optional[Dict[str, Any]] = None, orcamento_id: Optional[int] = None,
+                 emitir_nf: bool = False, aliquota_nf: float = 6.0, valor_imposto_nf: float = 0.0):
         self.cliente = cliente
         self.ficha = ficha_cliente if ficha_cliente else {}
         self.emp = empresa_dict or {}
@@ -47,6 +48,9 @@ class GeradorPDFOrcamento:
         self.acrescimo = acrescimo
         self.total = total
         self.orcamento_id = orcamento_id or "AUTO"
+        self.emitir_nf = emitir_nf
+        self.aliquota_nf = aliquota_nf
+        self.valor_imposto_nf = valor_imposto_nf
 
     def _tracar_borda_escura(self, pdf: FPDF, x: float, y: float, width: float, height: float, grossura: float = 0.6) -> None:
         pdf.set_line_width(grossura)
@@ -197,6 +201,14 @@ class GeradorPDFOrcamento:
             pdf.cell(125, 5.5, "", border='LRB', align='L'); pdf.cell(20, 5.5, "", border='LRB', align='C'); pdf.cell(30, 5.5, "", border='LRB', align='C', ln=True)
             contador += 1
 
+        # Nota de Nota Fiscal se aplicável
+        if self.emitir_nf:
+            if pdf.get_y() > 260: pdf.add_page()
+            pdf.set_font("Arial", 'I', 8)
+            pdf.set_text_color(80, 80, 80)
+            pdf.cell(190, 4.5, self._c(f"* Este orçamento inclui emissão de Nota Fiscal (Alíquota de {self.aliquota_nf:.2f}%: R$ {self.valor_imposto_nf:,.2f})."), align='L', ln=True)
+            pdf.set_text_color(0, 0, 0)
+
         # Verifica se cabe o rodapé financeiro (14mm) + respiro (4mm) + assinaturas (12mm) -> até 291mm
         if pdf.get_y() > 262:
             pdf.add_page()
@@ -252,3 +264,308 @@ class GeradorPDFOrcamento:
         except Exception as e:
             logger.error(f"Erro fatal ao gravar PDF: {e}")
             raise
+
+
+class GeradorPDFDanfe:
+    def __init__(self, cliente: str, ficha_cliente: Optional[Dict[str, Any]], 
+                 itens: List[Dict[str, Any]], total_servicos: float,
+                 empresa_dict: Optional[Dict[str, Any]] = None, orcamento_id: Optional[int] = None,
+                 aliquota_nf: float = 6.0, numero_nf: Optional[str] = None, chave_acesso: Optional[str] = None):
+        self.cliente = cliente
+        self.ficha = ficha_cliente if ficha_cliente else {}
+        self.emp = empresa_dict or {}
+        self.itens = itens
+        self.total_servicos = total_servicos
+        self.orcamento_id = orcamento_id or 1
+        self.aliquota_nf = aliquota_nf
+        
+        num_raw = str(self.orcamento_id).zfill(9)
+        self.numero_nf_fmt = f"{num_raw[:3]}.{num_raw[3:6]}.{num_raw[6:]}"
+        self.numero_nf = numero_nf or self.numero_nf_fmt
+
+        if not chave_acesso:
+            dt = datetime.now().strftime("%y%m")
+            cnpj_limpo = ''.join(filter(str.isdigit, str(self.emp.get('cnpj', '20807241000154')))).zfill(14)
+            self.chave_acesso = f"53{dt}{cnpj_limpo}55001{num_raw[:9]}03070301"
+        else:
+            self.chave_acesso = chave_acesso
+        self.valor_issqn = (self.total_servicos * self.aliquota_nf) / 100.0
+
+    def _c(self, val: Any) -> str:
+        if val is None: return ""
+        text = str(val)
+        try:
+            return text.encode('latin-1', 'replace').decode('latin-1')
+        except Exception:
+            return text
+
+    def _f(self, val: float) -> str:
+        """Formata valor numérico para o padrão de moeda brasileiro (1.234,56)."""
+        return f"{val:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+    def gerar_arquivo(self, caminho_salvamento: str) -> bool:
+        """Gera um PDF espelho no formato exato DANFE / NFS-e baseado no modelo PARK BOULEVARD."""
+        pdf = FPDF(format='A4')
+        pdf.set_margins(8, 6, 8)
+        pdf.add_page()
+        pdf.set_auto_page_break(auto=True, margin=5.5)
+
+        # 1. TOPO RECEBIMENTO
+        pdf.set_font("Arial", '', 6)
+        pdf.rect(8, 6, 145, 12)
+        pdf.set_xy(9, 7)
+        pdf.cell(143, 3, self._c(f"RECEBEMOS DE {self.emp.get('nome', 'RAIMUNDO HILTON DA SILVA OLIVEIRA')} OS PRODUTOS/SERVIÇOS CONSTANTES DA NOTA FISCAL INDICADA AO LADO"))
+        pdf.line(8, 11.5, 153, 11.5)
+        pdf.line(50, 11.5, 50, 18)
+        pdf.set_xy(9, 12.5); pdf.cell(40, 4, "DATA DE RECEBIMENTO", align='L')
+        pdf.set_xy(51, 12.5); pdf.cell(100, 4, "IDENTIFICAÇÃO E ASSINATURA DO RECEBEDOR", align='L')
+
+        pdf.rect(154, 6, 48, 12)
+        pdf.set_xy(154, 7); pdf.set_font("Arial", 'B', 7)
+        pdf.cell(48, 3, "NFS-e", align='C')
+        pdf.set_xy(154, 10); pdf.set_font("Arial", 'B', 8)
+        pdf.cell(48, 4, self._c(f"Nº {self.numero_nf}"), align='C')
+        pdf.set_xy(154, 14); pdf.set_font("Arial", '', 7)
+        pdf.cell(48, 3, "SÉRIE: 1", align='C')
+
+        pdf.set_line_width(0.1)
+        pdf.line(8, 19.5, 202, 19.5)
+
+        # 2. EMITENTE E DANFE
+        pdf.set_line_width(0.3)
+        pdf.rect(8, 21, 85, 27)
+        
+        # Resolução do caminho da Logo
+        if getattr(sys, 'frozen', False):
+            base_dir = os.path.dirname(sys.executable)
+            meipass = getattr(sys, '_MEIPASS', base_dir)
+            caminho_logo = os.path.join(base_dir, "Logo.png")
+            if not os.path.exists(caminho_logo):
+                caminho_logo = os.path.join(meipass, "Logo.png")
+        else:
+            base_dir = os.path.dirname(os.path.abspath(__file__))
+            caminho_logo = os.path.join(base_dir, "Logo.png")
+
+        tem_logo = os.path.exists(caminho_logo)
+        if tem_logo:
+            try:
+                pdf.image(caminho_logo, x=9.5, y=23, w=22)
+            except Exception as e:
+                logger.warning(f"Não foi possível desenhar logo no DANFE: {e}")
+                tem_logo = False
+
+        nome_emp = self.emp.get('nome', 'RAIMUNDO HILTON DA SILVA OLIVEIRA')
+        end_txt = f"{self.emp.get('end_linha1', '')}\n{self.emp.get('end_linha2', '')}\nFone/Fax: {self.emp.get('telefone', '(61) 99833-2518')}"
+
+        if tem_logo:
+            pdf.set_xy(32, 22.5)
+            pdf.set_font("Arial", 'B', 7.5); pdf.set_text_color(0, 0, 0)
+            pdf.multi_cell(60, 3, self._c(nome_emp), align='C')
+            pdf.set_xy(32, 30.5)
+            pdf.set_font("Arial", '', 5.8)
+            pdf.multi_cell(60, 2.5, self._c(end_txt), align='C')
+        else:
+            pdf.set_xy(9, 22.5); pdf.set_font("Arial", 'B', 8); pdf.set_text_color(0, 0, 0)
+            pdf.multi_cell(83, 3.5, self._c(nome_emp), align='C')
+            pdf.set_font("Arial", '', 6.5)
+            pdf.set_xy(9, 31)
+            pdf.multi_cell(83, 2.8, self._c(end_txt), align='C')
+
+        # DANFE central
+        pdf.rect(94, 21, 32, 27)
+        pdf.set_xy(94, 22); pdf.set_font("Arial", 'B', 10)
+        pdf.cell(32, 4, "DANFE", align='C')
+        pdf.set_xy(94, 26); pdf.set_font("Arial", '', 5.5)
+        pdf.multi_cell(32, 2.2, self._c("Documento Auxiliar da Nota\nFiscal Eletrônica\n0 - Entrada\n1 - Saída"), align='C')
+        
+        pdf.rect(116, 32.5, 8, 4.5)
+        pdf.set_xy(116, 32.5); pdf.set_font("Arial", 'B', 9)
+        pdf.cell(8, 4.5, "1", align='C')
+        
+        pdf.set_xy(94, 38.5); pdf.set_font("Arial", 'B', 7.5)
+        pdf.cell(32, 2.8, self._c(f"Nº {self.numero_nf}"), align='C')
+        pdf.set_xy(94, 41.3); pdf.set_font("Arial", '', 6.5)
+        pdf.cell(32, 2.8, "SÉRIE: 1", align='C')
+        pdf.set_xy(94, 44.1); pdf.cell(32, 2.8, "Página 1 de 1", align='C')
+
+        # Chave de Acesso & Protocolo
+        pdf.rect(127, 21, 75, 27)
+        pdf.set_xy(128, 22); pdf.set_font("Arial", '', 5)
+        pdf.cell(73, 2.5, "CHAVE DE ACESSO")
+        pdf.set_xy(128, 24.5); pdf.set_font("Arial", 'B', 6.5)
+        c = self.chave_acesso
+        c_fmt = f"{c[:4]} {c[4:8]} {c[8:12]} {c[12:16]} {c[16:20]} {c[20:24]} {c[24:28]} {c[28:32]} {c[32:36]} {c[36:40]} {c[40:]}"
+        pdf.cell(73, 3.5, c_fmt, align='C')
+        
+        pdf.set_xy(128, 28); pdf.set_font("Arial", '', 5)
+        pdf.multi_cell(73, 2.2, self._c("Consulta de autenticidade no portal nacional da NF-e\nwww.nfe.fazenda.gov.br/portal ou no site da Sefaz Autorizadora"), align='C')
+        
+        pdf.line(127, 36.5, 202, 36.5)
+        pdf.set_xy(128, 37.5); pdf.set_font("Arial", '', 5)
+        pdf.cell(73, 2.5, "PROTOCOLO DE AUTORIZAÇÃO DE USO")
+        pdf.set_xy(128, 41); pdf.set_font("Arial", '', 6.5)
+        data_prot = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
+        pdf.cell(73, 3.5, f"353220016175471 - {data_prot}", align='C')
+
+        # 3. NATUREZA DA OPERAÇÃO
+        pdf.rect(8, 49, 194, 10)
+        pdf.line(8, 54, 202, 54)
+        pdf.line(75, 49, 75, 59); pdf.line(120, 49, 120, 59)
+        pdf.set_xy(9, 49.5); pdf.set_font("Arial", '', 5); pdf.cell(65, 2.5, "NATUREZA DA OPERAÇÃO")
+        pdf.set_xy(9, 54.5); pdf.set_font("Arial", 'B', 7.5); pdf.cell(65, 3.5, self._c("PRESTAÇÃO DE SERVIÇO"))
+        
+        pdf.set_xy(76, 49.5); pdf.set_font("Arial", '', 5); pdf.cell(43, 2.5, "INSCRIÇÃO ESTADUAL")
+        pdf.set_xy(76, 54.5); pdf.set_font("Arial", '', 7); pdf.cell(43, 3.5, self._c(self.emp.get('inscricao_estadual', '0771984200111')))
+
+        pdf.set_xy(121, 49.5); pdf.set_font("Arial", '', 5); pdf.cell(80, 2.5, "CNPJ / CPF")
+        pdf.set_xy(121, 54.5); pdf.set_font("Arial", 'B', 7.5); pdf.cell(80, 3.5, self._c(self.emp.get('cnpj', '20.807.241/0001-54')))
+
+        # 4. DESTINATÁRIO / REMETENTE
+        pdf.set_y(60)
+        pdf.set_font("Arial", 'B', 6); pdf.cell(194, 3, "DESTINATÁRIO/REMETENTE", ln=True)
+        pdf.rect(8, 63, 194, 19)
+        pdf.line(8, 69.3, 202, 69.3); pdf.line(8, 75.6, 202, 75.6)
+        
+        # Linhas verticais do Destinatário
+        pdf.line(135, 63, 135, 82); pdf.line(168, 63, 168, 82)
+        pdf.line(100, 69.3, 100, 75.6); pdf.line(142, 69.3, 142, 75.6)
+        pdf.line(88, 75.6, 88, 82); pdf.line(124, 75.6, 124, 82); pdf.line(138, 75.6, 138, 82)
+
+        cli_nome_limpo = self.ficha.get('nome', self.cliente).replace(" _ ", " - ").strip()
+        pdf.set_xy(9, 63.5); pdf.set_font("Arial", '', 5); pdf.cell(125, 2.5, "NOME/RAZÃO SOCIAL")
+        pdf.set_xy(9, 66); pdf.set_font("Arial", 'B', 7); pdf.cell(125, 3, self._c(cli_nome_limpo))
+        pdf.set_xy(136, 63.5); pdf.set_font("Arial", '', 5); pdf.cell(31, 2.5, "CNPJ/CPF")
+        pdf.set_xy(136, 66); pdf.set_font("Arial", '', 7); pdf.cell(31, 3, self._c(self.ficha.get('cpf_cnpj', '')))
+        pdf.set_xy(169, 63.5); pdf.set_font("Arial", '', 5); pdf.cell(32, 2.5, "DATA DA EMISSÃO")
+        pdf.set_xy(169, 66); pdf.set_font("Arial", '', 7); pdf.cell(32, 3, datetime.now().strftime("%d/%m/%Y"))
+
+        pdf.set_xy(9, 69.8); pdf.set_font("Arial", '', 5); pdf.cell(90, 2.5, "ENDEREÇO")
+        pdf.set_xy(9, 72.3); pdf.set_font("Arial", '', 7); pdf.cell(90, 3, self._c(self.ficha.get('endereco', '')))
+        pdf.set_xy(101, 69.8); pdf.set_font("Arial", '', 5); pdf.cell(40, 2.5, "BAIRRO/DISTRITO")
+        pdf.set_xy(101, 72.3); pdf.set_font("Arial", '', 7); pdf.cell(40, 3, self._c(self.ficha.get('bairro', '')))
+        pdf.set_xy(143, 69.8); pdf.set_font("Arial", '', 5); pdf.cell(24, 2.5, "CEP")
+        pdf.set_xy(143, 72.3); pdf.set_font("Arial", '', 7); pdf.cell(24, 3, self._c(self.ficha.get('cep', '')))
+        pdf.set_xy(169, 69.8); pdf.set_font("Arial", '', 5); pdf.cell(32, 2.5, "DATA DE ENTRADA/SAÍDA")
+        pdf.set_xy(169, 72.3); pdf.set_font("Arial", '', 7); pdf.cell(32, 3, datetime.now().strftime("%d/%m/%Y"))
+
+        pdf.set_xy(9, 76.1); pdf.set_font("Arial", '', 5); pdf.cell(78, 2.5, "MUNÍCIPIO")
+        pdf.set_xy(9, 78.6); pdf.set_font("Arial", '', 7); pdf.cell(78, 3, self._c(self.ficha.get('cidade', 'Brasilia')))
+        pdf.set_xy(89, 76.1); pdf.set_font("Arial", '', 5); pdf.cell(34, 2.5, "FONE/FAX")
+        pdf.set_xy(89, 78.6); pdf.set_font("Arial", '', 7); pdf.cell(34, 3, self._c(self.ficha.get('telefone', '')))
+        pdf.set_xy(125, 76.1); pdf.set_font("Arial", '', 5); pdf.cell(12, 2.5, "UF")
+        pdf.set_xy(125, 78.6); pdf.set_font("Arial", '', 7); pdf.cell(12, 3, self._c(self.ficha.get('estado', 'DF')))
+        pdf.set_xy(139, 76.1); pdf.set_font("Arial", '', 5); pdf.cell(28, 2.5, "INSCRIÇÃO ESTADUAL")
+        pdf.set_xy(169, 76.1); pdf.set_font("Arial", '', 5); pdf.cell(32, 2.5, "HORA DE ENTRADA/SAÍDA")
+        pdf.set_xy(169, 78.6); pdf.set_font("Arial", '', 7); pdf.cell(32, 3, datetime.now().strftime("%H:%M"))
+
+        # 5. FATURA
+        pdf.set_y(83)
+        pdf.set_font("Arial", 'B', 6); pdf.cell(194, 3, "FATURA", ln=True)
+        pdf.rect(8, 85.5, 194, 6)
+        pdf.set_xy(9, 87); pdf.set_font("Arial", '', 6.5)
+        pdf.cell(192, 3, self._c(f"/ Num.: {self.orcamento_id} / V. Orig.: R$ {self._f(self.total_servicos)} / V. Desc.: R$ 0,00 / V. Liq.: R$ {self._f(self.total_servicos)}"))
+
+        # 6. CÁLCULO DO IMPOSTO
+        pdf.set_y(92.5)
+        pdf.set_font("Arial", 'B', 6); pdf.cell(194, 3, "CÁLCULO DO IMPOSTO", ln=True)
+        pdf.rect(8, 95.5, 194, 11)
+        pdf.line(8, 101, 202, 101)
+        w_col = 194 / 5
+        for i in range(1, 5):
+            pdf.line(8 + i*w_col, 95.5, 8 + i*w_col, 106.5)
+
+        headers_imp = ["BASE DE CÁLCULO DO ICMS", "VALOR DO ICMS", "BASE DE CÁLCULO ICMS ST", "VALOR DO ICMS ST", "VALOR TOTAL DOS PRODUTOS"]
+        vals_imp = ["0,00", "0,00", "0,00", "0,00", self._f(self.total_servicos)]
+        for i in range(5):
+            pdf.set_xy(9 + i*w_col, 96); pdf.set_font("Arial", '', 5); pdf.cell(w_col-2, 2.5, headers_imp[i])
+            pdf.set_xy(9 + i*w_col, 101.5); pdf.set_font("Arial", '', 7); pdf.cell(w_col-2, 3, vals_imp[i], align='R')
+
+        # 7. DADOS DO PRODUTO / SERVIÇO
+        pdf.set_y(107.5)
+        pdf.set_font("Arial", 'B', 6); pdf.cell(194, 3, "DADOS DO PRODUTO / SERVIÇO", ln=True)
+        
+        y_tbl = 110.5
+        pdf.set_fill_color(240, 240, 240)
+        pdf.set_font("Arial", 'B', 5.5)
+        pdf.rect(8, y_tbl, 12, 4.5, 'FD'); pdf.set_xy(8, y_tbl+1); pdf.cell(12, 2.5, "CÓDIGO", align='C')
+        pdf.rect(20, y_tbl, 82, 4.5, 'FD'); pdf.set_xy(20, y_tbl+1); pdf.cell(82, 2.5, "DESCRIÇÃO DO PRODUTO/SERVIÇO", align='C')
+        pdf.rect(102, y_tbl, 12, 4.5, 'FD'); pdf.set_xy(102, y_tbl+1); pdf.cell(12, 2.5, "NCM/SH", align='C')
+        pdf.rect(114, y_tbl, 8, 4.5, 'FD'); pdf.set_xy(114, y_tbl+1); pdf.cell(8, 2.5, "CST", align='C')
+        pdf.rect(122, y_tbl, 10, 4.5, 'FD'); pdf.set_xy(122, y_tbl+1); pdf.cell(10, 2.5, "CFOP", align='C')
+        pdf.rect(132, y_tbl, 10, 4.5, 'FD'); pdf.set_xy(132, y_tbl+1); pdf.cell(10, 2.5, "UNID.", align='C')
+        pdf.rect(142, y_tbl, 12, 4.5, 'FD'); pdf.set_xy(142, y_tbl+1); pdf.cell(12, 2.5, "QTD.", align='C')
+        pdf.rect(154, y_tbl, 20, 4.5, 'FD'); pdf.set_xy(154, y_tbl+1); pdf.cell(20, 2.5, "VLR. UNIT.", align='C')
+        pdf.rect(174, y_tbl, 20, 4.5, 'FD'); pdf.set_xy(174, y_tbl+1); pdf.cell(20, 2.5, "VLR. TOTAL", align='C')
+        pdf.rect(194, y_tbl, 8, 4.5, 'FD'); pdf.set_xy(194, y_tbl+1); pdf.cell(8, 2.5, "ALIQ.%", align='C')
+
+        pdf.set_font("Arial", '', 7)
+        contador = 112
+        y_curr = y_tbl + 4.5
+        for item in self.itens:
+            if item.get('tipo') == 'Ambiente':
+                continue
+            if y_curr > 240:
+                pdf.add_page()
+                y_curr = 10
+            
+            pdf.rect(8, y_curr, 12, 5); pdf.set_xy(8, y_curr+1); pdf.cell(12, 3, str(contador), align='C')
+            pdf.rect(20, y_curr, 82, 5); pdf.set_xy(21, y_curr+1); pdf.cell(80, 3, self._c(item['descricao'][:52]), align='L')
+            pdf.rect(102, y_curr, 12, 5); pdf.set_xy(102, y_curr+1); pdf.cell(12, 3, "00", align='C')
+            pdf.rect(114, y_curr, 8, 5); pdf.set_xy(114, y_curr+1); pdf.cell(8, 3, "00", align='C')
+            pdf.rect(122, y_curr, 10, 5); pdf.set_xy(122, y_curr+1); pdf.cell(10, 3, "5933", align='C')
+            pdf.rect(132, y_curr, 10, 5); pdf.set_xy(132, y_curr+1); pdf.cell(10, 3, "UN", align='C')
+            
+            qtd_num = float(item.get('quantidade', 1))
+            qtd_str = f"{qtd_num:g}".replace('.', ',')
+            pdf.rect(142, y_curr, 12, 5); pdf.set_xy(142, y_curr+1); pdf.cell(12, 3, qtd_str, align='C')
+            
+            v_unit = float(item.get('valor_unitario', 0))
+            pdf.rect(154, y_curr, 20, 5); pdf.set_xy(154, y_curr+1); pdf.cell(18, 3, self._f(v_unit), align='R')
+            
+            v_tot = float(item.get('valor_total', 0))
+            pdf.rect(174, y_curr, 20, 5); pdf.set_xy(174, y_curr+1); pdf.cell(18, 3, self._f(v_tot), align='R')
+            
+            pdf.rect(194, y_curr, 8, 5); pdf.set_xy(194, y_curr+1); pdf.cell(8, 3, f"{int(self.aliquota_nf)}%", align='C')
+            y_curr += 5
+            contador += 1
+
+        # 8. CÁLCULO DO ISSQN
+        y_iss = y_curr + 4
+        if y_iss > 245: pdf.add_page(); y_iss = 10
+        
+        pdf.set_xy(8, y_iss); pdf.set_font("Arial", 'B', 6); pdf.cell(194, 3, "CÁLCULO DO ISSQN", ln=True)
+        y_iss_box = y_iss + 3
+        pdf.rect(8, y_iss_box, 194, 9)
+        pdf.line(56, y_iss_box, 56, y_iss_box+9)
+        pdf.line(105, y_iss_box, 105, y_iss_box+9)
+        pdf.line(154, y_iss_box, 154, y_iss_box+9)
+
+        pdf.set_xy(9, y_iss_box+1); pdf.set_font("Arial", '', 5); pdf.cell(46, 2.5, "INSCRIÇÃO MUNICIPAL")
+        pdf.set_xy(9, y_iss_box+4); pdf.set_font("Arial", '', 7); pdf.cell(46, 3, self._c(self.emp.get('inscricao_municipal', '0771984200111')))
+        
+        pdf.set_xy(57, y_iss_box+1); pdf.set_font("Arial", '', 5); pdf.cell(47, 2.5, "VALOR TOTAL DOS SERVIÇOS")
+        pdf.set_xy(57, y_iss_box+4); pdf.set_font("Arial", 'B', 7); pdf.cell(46, 3, f"R$ {self._f(self.total_servicos)}", align='R')
+
+        pdf.set_xy(106, y_iss_box+1); pdf.set_font("Arial", '', 5); pdf.cell(47, 2.5, "BASE DE CÁLCULO DO ISSQN")
+        pdf.set_xy(106, y_iss_box+4); pdf.set_font("Arial", 'B', 7); pdf.cell(46, 3, f"R$ {self._f(self.total_servicos)}", align='R')
+
+        pdf.set_xy(155, y_iss_box+1); pdf.set_font("Arial", '', 5); pdf.cell(46, 2.5, "VALOR DO ISSQN")
+        pdf.set_xy(155, y_iss_box+4); pdf.set_font("Arial", 'B', 7); pdf.cell(45, 3, f"R$ {self._f(self.valor_issqn)}", align='R')
+
+        # 9. DADOS ADICIONAIS
+        y_add = y_iss_box + 12
+        if y_add > 250: pdf.add_page(); y_add = 10
+        pdf.set_xy(8, y_add); pdf.set_font("Arial", 'B', 6); pdf.cell(194, 3, "DADOS ADICIONAIS", ln=True)
+        y_add_box = y_add + 3
+        pdf.rect(8, y_add_box, 194, 18)
+        pdf.line(138, y_add_box, 138, y_add_box+18)
+        
+        pdf.set_xy(9, y_add_box+1); pdf.set_font("Arial", '', 5); pdf.cell(128, 2.5, "INFORMAÇÕES COMPLEMENTARES")
+        pdf.set_xy(9, y_add_box+4); pdf.set_font("Arial", '', 6.5)
+        pdf.multi_cell(128, 3, self._c(f"* SERVIÇOS DE MANUTENÇÃO E INSTALAÇÃO ELÉTRICA\nTotal aproximado de tributos municipais/estaduais ({self.aliquota_nf:.2f}%): R$ {self._f(self.valor_issqn)}\nDocumento de Espelho DANFE emitido pelo sistema EletroArte para simples conferência/prestação de contas."))
+
+        pdf.set_xy(139, y_add_box+1); pdf.set_font("Arial", '', 5); pdf.cell(62, 2.5, "RESERVADO AO FISCO")
+
+        pdf.output(caminho_salvamento)
+        logger.info(f"PDF DANFE gerado com sucesso: {caminho_salvamento}")
+        return True

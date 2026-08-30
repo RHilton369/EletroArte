@@ -172,14 +172,32 @@ class AppOrcamento(ctk.CTk):
         ctk.CTkButton(frame_pct, text="Aplicar %", width=85, height=38, font=self.font_btn,
             fg_color="#4A90D9", hover_color="#3670B0", command=self._aplicar_porcentagem_nos_itens).pack(side="right")
 
+        # Seção de Nota Fiscal
+        frame_nf_row = ctk.CTkFrame(frame_resumo, fg_color="transparent")
+        frame_nf_row.pack(pady=(10, 2), padx=15, fill="x")
+        self.chk_emitir_nf_var = ctk.BooleanVar(value=False)
+        self.chk_emitir_nf = ctk.CTkCheckBox(frame_nf_row, text="Emitir NF?", variable=self.chk_emitir_nf_var,
+                                              font=self.font_btn, text_color="#A8D0E6", command=self._ao_alterar_financeiro)
+        self.chk_emitir_nf.pack(side="left", padx=(0, 5))
+        self.entrada_aliquota_nf = ctk.CTkEntry(frame_nf_row, placeholder_text="Alíq (%)", width=85, height=36, font=self.font_entry,
+                                                fg_color="#1e293b", border_color="#D4A017", border_width=1)
+        self.entrada_aliquota_nf.insert(0, "6.0")
+        self.entrada_aliquota_nf.pack(side="right")
+        self.entrada_aliquota_nf.bind("<KeyRelease>", self._ao_alterar_financeiro)
+
+        self.lbl_imposto_nf = ctk.CTkLabel(frame_resumo, text="", text_color="#F8E9A1", font=self.font_pesquisa)
+        self.lbl_imposto_nf.pack(pady=(0, 4))
+
         self.lbl_total_geral = ctk.CTkLabel(frame_resumo, text="TOTAL:\nR$ 0,00", text_color="#F8E9A1", font=self.font_total)
-        self.lbl_total_geral.pack(pady=(15, 20))
+        self.lbl_total_geral.pack(pady=(10, 15))
 
         self.btn_salvar = ctk.CTkButton(frame_resumo, text="Gravar Orçamento", font=self.font_btn, fg_color="#28A745", hover_color="#218838", command=self.salvar_orcamento)
-        self.btn_salvar.pack(pady=10, padx=15, fill="x")
+        self.btn_salvar.pack(pady=8, padx=15, fill="x")
         
-        ctk.CTkButton(frame_resumo, text="📄 Gerar Recibo PDF", font=self.font_btn, fg_color="#E07A5F", hover_color="#C46045", command=self.exportar_pdf).pack(pady=(0, 10), padx=15, fill="x")
+        ctk.CTkButton(frame_resumo, text="📄 Gerar Recibo PDF", font=self.font_btn, fg_color="#E07A5F", hover_color="#C46045", command=self.exportar_pdf).pack(pady=(0, 6), padx=15, fill="x")
         
+        ctk.CTkButton(frame_resumo, text="📄 Espelho DANFE (NF-e)", font=self.font_btn, fg_color="#1E3A8A", hover_color="#1D4ED8", command=self.exportar_danfe_pdf_direto).pack(pady=(0, 6), padx=15, fill="x")
+
         ctk.CTkButton(frame_resumo, text="Esvaziar Lista", font=self.font_btn, fg_color="#DC3545", hover_color="#C82333", command=self.limpar_sessao).pack(pady=5, padx=15, fill="x")
 
     def _construir_aba_historico(self) -> None:
@@ -452,25 +470,31 @@ class AppOrcamento(ctk.CTk):
             ctk.CTkLabel(card, text=f"R$ {reg['valor_unitario']:,.2f}", font=self.font_subtitulo, text_color="#A8D0E6").pack(side="right", padx=15)
 
     def _construir_aba_empresa(self) -> None:
-        """Configurações da Folha Timbrada."""
+        """Configurações da Folha Timbrada e Nota Fiscal."""
         frame_form_emp = ctk.CTkFrame(self.aba_emp, width=500)
         frame_form_emp.pack(fill="y", expand=True, padx=20, pady=20)
-        ctk.CTkLabel(frame_form_emp, text="Configurações da Empresa (PDF)", font=self.font_titulo, text_color="#A8D0E6").pack(pady=15)
+        ctk.CTkLabel(frame_form_emp, text="Configurações da Empresa (PDF & NF)", font=self.font_titulo, text_color="#A8D0E6").pack(pady=15)
         
         self.form_emp_nome = ctk.CTkEntry(frame_form_emp, placeholder_text="Nome da Empresa / Eletricista", width=450, height=40, font=self.font_entry)
-        self.form_emp_nome.pack(pady=5, padx=20)
+        self.form_emp_nome.pack(pady=4, padx=20)
         self.form_emp_cnpj = ctk.CTkEntry(frame_form_emp, placeholder_text="CNPJ ou CPF", width=450, height=40, font=self.font_entry)
-        self.form_emp_cnpj.pack(pady=5, padx=20)
+        self.form_emp_cnpj.pack(pady=4, padx=20)
         self.form_emp_e1 = ctk.CTkEntry(frame_form_emp, placeholder_text="Endereço Linha 1", width=450, height=40, font=self.font_entry)
-        self.form_emp_e1.pack(pady=5, padx=20)
+        self.form_emp_e1.pack(pady=4, padx=20)
         self.form_emp_e2 = ctk.CTkEntry(frame_form_emp, placeholder_text="Endereço Linha 2", width=450, height=40, font=self.font_entry)
-        self.form_emp_e2.pack(pady=5, padx=20)
+        self.form_emp_e2.pack(pady=4, padx=20)
         self.form_emp_tel = ctk.CTkEntry(frame_form_emp, placeholder_text="Telefone", width=450, height=40, font=self.font_entry)
-        self.form_emp_tel.pack(pady=5, padx=20)
+        self.form_emp_tel.pack(pady=4, padx=20)
         self.form_emp_email = ctk.CTkEntry(frame_form_emp, placeholder_text="E-mail", width=450, height=40, font=self.font_entry)
-        self.form_emp_email.pack(pady=5, padx=20)
+        self.form_emp_email.pack(pady=4, padx=20)
+        self.form_emp_im = ctk.CTkEntry(frame_form_emp, placeholder_text="Inscrição Municipal (IM)", width=450, height=40, font=self.font_entry)
+        self.form_emp_im.pack(pady=4, padx=20)
+        self.form_emp_ie = ctk.CTkEntry(frame_form_emp, placeholder_text="Inscrição Estadual (IE)", width=450, height=40, font=self.font_entry)
+        self.form_emp_ie.pack(pady=4, padx=20)
+        self.form_emp_aliq = ctk.CTkEntry(frame_form_emp, placeholder_text="Alíquota Padrão NF (%) - ex: 6.0", width=450, height=40, font=self.font_entry)
+        self.form_emp_aliq.pack(pady=4, padx=20)
         
-        ctk.CTkButton(frame_form_emp, text="Salvar Configurações", height=50, font=self.font_btn, fg_color="#E07A5F", hover_color="#C46045", command=self.salvar_aba_empresa).pack(pady=25, padx=20, fill="x")
+        ctk.CTkButton(frame_form_emp, text="Salvar Configurações", height=50, font=self.font_btn, fg_color="#E07A5F", hover_color="#C46045", command=self.salvar_aba_empresa).pack(pady=20, padx=20, fill="x")
         self._recarregar_dados_empresa()
 
     def _recarregar_dados_empresa(self) -> None:
@@ -482,18 +506,26 @@ class AppOrcamento(ctk.CTk):
             self.form_emp_e2.delete(0, 'end'); self.form_emp_e2.insert(0, dados.get('end_linha2') or '')
             self.form_emp_tel.delete(0, 'end'); self.form_emp_tel.insert(0, dados.get('telefone') or '')
             self.form_emp_email.delete(0, 'end'); self.form_emp_email.insert(0, dados.get('email') or '')
+            self.form_emp_im.delete(0, 'end'); self.form_emp_im.insert(0, dados.get('inscricao_municipal') or '')
+            self.form_emp_ie.delete(0, 'end'); self.form_emp_ie.insert(0, dados.get('inscricao_estadual') or '')
+            self.form_emp_aliq.delete(0, 'end'); self.form_emp_aliq.insert(0, str(dados.get('aliquota_padrao_nf') or '6.0'))
 
     def salvar_aba_empresa(self) -> None:
+        try: aliq = float(self.form_emp_aliq.get().replace(",", ".").strip() or "6.0")
+        except: aliq = 6.0
         dados = {
             "nome": self.form_emp_nome.get().strip(),
             "cnpj": self.form_emp_cnpj.get().strip(),
             "end_linha1": self.form_emp_e1.get().strip(),
             "end_linha2": self.form_emp_e2.get().strip(),
             "telefone": self.form_emp_tel.get().strip(),
-            "email": self.form_emp_email.get().strip()
+            "email": self.form_emp_email.get().strip(),
+            "inscricao_municipal": self.form_emp_im.get().strip(),
+            "inscricao_estadual": self.form_emp_ie.get().strip(),
+            "aliquota_padrao_nf": aliq
         }
         if self.db.salvar_dados_empresa(dados): 
-            messagebox.showinfo("Sucesso", "Dados da empresa salvos!")
+            messagebox.showinfo("Sucesso", "Dados da empresa e configurações fiscais salvos!")
         else: 
             messagebox.showerror("Erro", "Falha ao salvar dados da empresa.")
 
@@ -689,7 +721,7 @@ class AppOrcamento(ctk.CTk):
         for w in self.scroll_pesquisa.winfo_children(): w.destroy()
         self.entrada_pesquisa.focus_set()
 
-    def reidratar_orcamento_antigo(self, id_bd: int, nome_cliente: str, desc: float = 0.0, acres: float = 0.0) -> None:
+    def reidratar_orcamento_antigo(self, id_bd: int, nome_cliente: str, desc: float = 0.0, acres: float = 0.0, emitir_nf: bool = False, aliquota_nf: float = 6.0) -> None:
         self.orcamento_atual.carregar_lista_externa(self.db.obter_itens_do_orcamento(id_bd))
         
         self.entrada_desconto.delete(0, 'end')
@@ -697,6 +729,10 @@ class AppOrcamento(ctk.CTk):
         self.entrada_acrescimo.delete(0, 'end')
         if acres > 0: self.entrada_acrescimo.insert(0, str(acres))
         
+        self.chk_emitir_nf_var.set(emitir_nf)
+        self.entrada_aliquota_nf.delete(0, 'end')
+        self.entrada_aliquota_nf.insert(0, str(aliquota_nf))
+
         self.atualizar_visualizacao_carrinho()
         self.id_edicao_atual = id_bd
         self.entrada_cliente.set(str(nome_cliente))
@@ -814,6 +850,15 @@ class AppOrcamento(ctk.CTk):
         self.lbl_mao_obra.configure(text=f"Mão de Obra:\nR$ {r['total_mao_de_obra']:,.2f}")
         self.lbl_material.configure(text=f"Material:\nR$ {r['total_materiais']:,.2f}")
         self.lbl_total_geral.configure(text=f"TOTAL:\nR$ {r['total_geral']:,.2f}")
+
+        if hasattr(self, 'chk_emitir_nf_var') and self.chk_emitir_nf_var.get():
+            subtotal = r['subtotal']
+            try: aliq = float(self.entrada_aliquota_nf.get().replace(",", ".").strip() or "6.0")
+            except: aliq = 6.0
+            imposto = (subtotal * aliq) / 100.0
+            self.lbl_imposto_nf.configure(text=f"Imposto NF ({aliq:.1f}%): R$ {imposto:,.2f}")
+        elif hasattr(self, 'lbl_imposto_nf'):
+            self.lbl_imposto_nf.configure(text="")
 
     def _ao_digitar_desconto_reais(self, event: Any = None) -> None:
         """Calcula o percentual (%) correspondente quando o usuário digita o desconto em R$."""
@@ -999,6 +1044,8 @@ class AppOrcamento(ctk.CTk):
         self.entrada_desconto.delete(0, 'end'); self.entrada_desconto_pct.delete(0, 'end')
         self.entrada_acrescimo.delete(0, 'end'); self.entrada_acrescimo_pct.delete(0, 'end')
         self.entrada_porcentagem.delete(0, 'end')
+        if hasattr(self, 'chk_emitir_nf_var'): self.chk_emitir_nf_var.set(False)
+        if hasattr(self, 'lbl_imposto_nf'): self.lbl_imposto_nf.configure(text="")
         self.atualizar_visualizacao_carrinho(); self.entrada_cliente.set("Orçamento Avulso")
         self.id_edicao_atual = None
         self.idx_edicao_item = None
@@ -1046,14 +1093,19 @@ class AppOrcamento(ctk.CTk):
         qtd_atualizada = 0
         if self.id_edicao_atual is not None:
             qtd_atualizada = self._atualizar_precos_do_catalogo()
-            # Recalcula o resumo com os preços atualizados
             if qtd_atualizada > 0:
                 resumo = self.orcamento_atual.obter_resumo(desconto=d, acrescimo=a)
+
+        emitir_nf_val = 1 if self.chk_emitir_nf_var.get() else 0
+        try: aliq_val = float(self.entrada_aliquota_nf.get().replace(",", ".").strip() or "6.0")
+        except: aliq_val = 6.0
+        subtotal_val = resumo["subtotal"]
+        imposto_val = (subtotal_val * aliq_val) / 100.0 if emitir_nf_val else 0.0
 
         id_db = self.db.salvar_orcamento(
             origem_arquivo=cliente, mao_de_obra=resumo["total_mao_de_obra"], material=resumo["total_materiais"],
             total=resumo["total_geral"], itens=self.orcamento_atual.itens, id_edicao=self.id_edicao_atual,
-            desconto=d, acrescimo=a
+            desconto=d, acrescimo=a, emitir_nf=emitir_nf_val, aliquota_nf=aliq_val, valor_imposto_nf=imposto_val
         )
         if id_db:
             msg = f"Orçamento #{id_db} gravado com sucesso!"
@@ -1075,13 +1127,20 @@ class AppOrcamento(ctk.CTk):
         caminho_arquivo = filedialog.asksaveasfilename(defaultextension=".pdf", filetypes=[("PDF", "*.pdf")], title="Salvar Orçamento", initialfile=f"Orcamento_{cliente_nome}.pdf")
         if not caminho_arquivo: return
             
+        emitir_nf_val = self.chk_emitir_nf_var.get()
+        try: aliq_val = float(self.entrada_aliquota_nf.get().replace(",", ".").strip() or "6.0")
+        except: aliq_val = 6.0
+        subtotal_val = resumo["subtotal"]
+        imposto_val = (subtotal_val * aliq_val) / 100.0 if emitir_nf_val else 0.0
+
         gerador = GeradorPDFOrcamento(
             cliente=cliente_nome, ficha_cliente=ficha_cli, 
             itens=self.orcamento_atual.itens, 
             mao_de_obra=resumo["total_mao_de_obra"], material=resumo["total_materiais"],
             subtotal=resumo["subtotal"], desconto=d, acrescimo=a, total=resumo["total_geral"],
             empresa_dict=self.db.obter_dados_empresa(),
-            orcamento_id=self.id_edicao_atual
+            orcamento_id=self.id_edicao_atual,
+            emitir_nf=emitir_nf_val, aliquota_nf=aliq_val, valor_imposto_nf=imposto_val
         )
         try:
             gerador.gerar_arquivo(caminho_arquivo)
@@ -1089,6 +1148,59 @@ class AppOrcamento(ctk.CTk):
         except Exception as e: 
             logger.error(f"Erro ao gerar PDF: {e}")
             messagebox.showerror("Erro PDF", f"Falha ao gerar documento: {str(e)}")
+
+    def exportar_danfe_pdf_direto(self) -> None:
+        d, a = self.get_valores_ajuste()
+        resumo = self.orcamento_atual.obter_resumo(desconto=d, acrescimo=a)
+        if resumo['detalhes']['quantidade_itens'] == 0: 
+            return messagebox.showerror("Vazio", "Adicione itens antes de gerar o DANFE.")
+        cliente_nome = self.entrada_cliente.get().strip() or "Orçamento Avulso"
+        ficha_cli = self.db.obter_cliente_por_nome(cliente_nome)
+        emp_dict = self.db.obter_dados_empresa()
+        
+        caminho_arquivo = filedialog.asksaveasfilename(defaultextension=".pdf", filetypes=[("PDF", "*.pdf")], title="Salvar Espelho DANFE", initialfile=f"DANFE_{cliente_nome}.pdf")
+        if not caminho_arquivo: return
+
+        try: aliq_val = float(self.entrada_aliquota_nf.get().replace(",", ".").strip() or "6.0")
+        except: aliq_val = 6.0
+
+        from gerador_pdf import GeradorPDFDanfe
+        gerador = GeradorPDFDanfe(
+            cliente=cliente_nome, ficha_cliente=ficha_cli, 
+            itens=self.orcamento_atual.itens, 
+            total_servicos=resumo["subtotal"],
+            empresa_dict=emp_dict,
+            orcamento_id=self.id_edicao_atual or 1,
+            aliquota_nf=aliq_val
+        )
+        try:
+            gerador.gerar_arquivo(caminho_arquivo)
+            messagebox.showinfo("Sucesso", f"Espelho DANFE (NF-e) gerado com sucesso!\n{caminho_arquivo}")
+        except Exception as e: 
+            logger.error(f"Erro ao gerar DANFE: {e}")
+            messagebox.showerror("Erro DANFE", f"Falha ao gerar espelho DANFE: {str(e)}")
+
+    def gerar_danfe_pdf_historico(self, orc_id: int, cliente_nome: str) -> None:
+        itens = self.db.obter_itens_do_orcamento(orc_id)
+        if not itens:
+            return messagebox.showerror("Vazio", "Este orçamento não possui itens cadastrados.")
+        ficha_cli = self.db.obter_cliente_por_nome(cliente_nome)
+        emp_dict = self.db.obter_dados_empresa()
+        caminho = filedialog.asksaveasfilename(defaultextension=".pdf", filetypes=[("PDF", "*.pdf")], title="Salvar Espelho DANFE", initialfile=f"DANFE_{orc_id}_{cliente_nome}.pdf")
+        if not caminho: return
+        
+        total_serv = sum(float(it.get('valor_total', 0)) for it in itens if it.get('tipo') != 'Ambiente')
+        aliq_nf = float(emp_dict.get('aliquota_padrao_nf') or 6.0)
+        from gerador_pdf import GeradorPDFDanfe
+        gerador = GeradorPDFDanfe(
+            cliente=cliente_nome, ficha_cliente=ficha_cli, itens=itens, total_servicos=total_serv, empresa_dict=emp_dict, orcamento_id=orc_id, aliquota_nf=aliq_nf
+        )
+        try:
+            gerador.gerar_arquivo(caminho)
+            messagebox.showinfo("Sucesso", f"DANFE gerado com sucesso!\n{caminho}")
+        except Exception as e:
+            logger.error(f"Erro ao gerar DANFE: {e}")
+            messagebox.showerror("Erro DANFE", f"Falha ao gerar DANFE: {str(e)}")
 
     def excluir_historico(self, id_bd: int) -> None:
         if messagebox.askyesno("Confirmar", f"Excluir permanentemente o orçamento #{id_bd}?"):
@@ -1122,7 +1234,8 @@ class AppOrcamento(ctk.CTk):
             
             # Elementos de Controle (Direita)
             ctk.CTkButton(card, text="✕", fg_color="#990000", hover_color="#FF3333", width=40, height=35, font=self.font_btn, command=lambda r=reg: self.excluir_historico(r['id'])).pack(side="right", padx=(5, 15), pady=8)
-            ctk.CTkButton(card, text="✏️", fg_color="#6c757d", hover_color="#5a6268", width=40, height=35, font=self.font_btn, command=lambda r=reg: self.reidratar_orcamento_antigo(r['id'], r['arquivo'], float(r.get('desconto') or 0), float(r.get('acrescimo') or 0))).pack(side="right", padx=5, pady=8)
+            ctk.CTkButton(card, text="📄 DANFE", fg_color="#1E3A8A", hover_color="#1D4ED8", width=75, height=35, font=self.font_btn, command=lambda r=reg: self.gerar_danfe_pdf_historico(r['id'], r['arquivo'])).pack(side="right", padx=5, pady=8)
+            ctk.CTkButton(card, text="✏️", fg_color="#6c757d", hover_color="#5a6268", width=40, height=35, font=self.font_btn, command=lambda r=reg: self.reidratar_orcamento_antigo(r['id'], r['arquivo'], float(r.get('desconto') or 0), float(r.get('acrescimo') or 0), bool(r.get('emitir_nf')), float(r.get('aliquota_nf') or 6.0))).pack(side="right", padx=5, pady=8)
             ctk.CTkLabel(card, text=f"R$ {reg['total']:,.2f}", font=self.font_subtitulo, text_color="#A8D0E6").pack(side="right", padx=15, pady=8)
             
             # Dropdown de Forma de Pagamento

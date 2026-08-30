@@ -127,18 +127,34 @@ class BancoDadosOrcamento:
                     end_linha1 VARCHAR2(255),
                     end_linha2 VARCHAR2(255),
                     telefone VARCHAR2(50),
-                    email VARCHAR2(100)
+                    email VARCHAR2(100),
+                    inscricao_municipal VARCHAR2(50),
+                    inscricao_estadual VARCHAR2(50),
+                    aliquota_padrao_nf NUMBER(5, 2) DEFAULT 6.00
                 )
                 """)
                 # Insere o registro fixo de ID 1 para guardar configurações
                 cursor.execute("""
-                INSERT INTO empresa_config (id, nome, cnpj, end_linha1, end_linha2, telefone, email)
-                VALUES (1, '', '', '', '', '', '')
+                INSERT INTO empresa_config (id, nome, cnpj, end_linha1, end_linha2, telefone, email, inscricao_municipal, inscricao_estadual, aliquota_padrao_nf)
+                VALUES (1, '', '', '', '', '', '', '', '', 6.00)
                 """)
                 logger.info("Tabela 'empresa_config' criada e inicializada com sucesso no Oracle Cloud.")
             except oracledb.DatabaseError as e:
                 error_obj, = e.args
-                if error_obj.code != 955:
+                if error_obj.code == 955:
+                    # Tabela já existe, insere colunas faltantes
+                    for col_def in [
+                        "inscricao_municipal VARCHAR2(50)",
+                        "inscricao_estadual VARCHAR2(50)",
+                        "aliquota_padrao_nf NUMBER(5, 2) DEFAULT 6.00"
+                    ]:
+                        try:
+                            cursor.execute(f"ALTER TABLE empresa_config ADD {col_def}")
+                        except oracledb.DatabaseError as ex:
+                            err_ex, = ex.args
+                            if err_ex.code != 1430:
+                                raise
+                else:
                     raise
                 
             # 4. Tabela historico_orcamentos
@@ -154,7 +170,12 @@ class BancoDadosOrcamento:
                     valor_acrescimo NUMBER(12, 2),
                     data_registro VARCHAR2(50),
                     situacao VARCHAR2(50) DEFAULT 'Aguardando',
-                    forma_pagamento VARCHAR2(100) DEFAULT 'Pendente'
+                    forma_pagamento VARCHAR2(100) DEFAULT 'Pendente',
+                    emitir_nf NUMBER(1) DEFAULT 0,
+                    aliquota_nf NUMBER(5, 2) DEFAULT 6.00,
+                    valor_imposto_nf NUMBER(12, 2) DEFAULT 0.00,
+                    numero_nf VARCHAR2(50),
+                    chave_acesso_nf VARCHAR2(100)
                 )
                 """)
                 logger.info("Tabela 'historico_orcamentos' criada com sucesso no Oracle Cloud.")
@@ -162,20 +183,21 @@ class BancoDadosOrcamento:
                 error_obj, = e.args
                 if error_obj.code == 955:
                     # Tabela já existe, tenta adicionar as colunas novas caso não existam
-                    try:
-                        cursor.execute("ALTER TABLE historico_orcamentos ADD situacao VARCHAR2(50) DEFAULT 'Aguardando'")
-                        logger.info("Coluna 'situacao' adicionada com sucesso à tabela 'historico_orcamentos'.")
-                    except oracledb.DatabaseError as ex:
-                        err_ex, = ex.args
-                        if err_ex.code != 1430: # ORA-01430: column being added already exists in table
-                            raise
-                    try:
-                        cursor.execute("ALTER TABLE historico_orcamentos ADD forma_pagamento VARCHAR2(100) DEFAULT 'Pendente'")
-                        logger.info("Coluna 'forma_pagamento' adicionada com sucesso à tabela 'historico_orcamentos'.")
-                    except oracledb.DatabaseError as ex:
-                        err_ex, = ex.args
-                        if err_ex.code != 1430:
-                            raise
+                    for col_def in [
+                        "situacao VARCHAR2(50) DEFAULT 'Aguardando'",
+                        "forma_pagamento VARCHAR2(100) DEFAULT 'Pendente'",
+                        "emitir_nf NUMBER(1) DEFAULT 0",
+                        "aliquota_nf NUMBER(5, 2) DEFAULT 6.00",
+                        "valor_imposto_nf NUMBER(12, 2) DEFAULT 0.00",
+                        "numero_nf VARCHAR2(50)",
+                        "chave_acesso_nf VARCHAR2(100)"
+                    ]:
+                        try:
+                            cursor.execute(f"ALTER TABLE historico_orcamentos ADD {col_def}")
+                        except oracledb.DatabaseError as ex:
+                            err_ex, = ex.args
+                            if err_ex.code != 1430: # ORA-01430: column being added already exists in table
+                                raise
                 else:
                     raise
 
@@ -348,7 +370,7 @@ class BancoDadosOrcamento:
         return self._executar_comando(query, {"id": f_id})
 
     def obter_dados_empresa(self) -> Dict[str, Any]:
-        query = "SELECT nome, cnpj, end_linha1, end_linha2, telefone, email FROM empresa_config WHERE id = 1"
+        query = "SELECT nome, cnpj, end_linha1, end_linha2, telefone, email, inscricao_municipal, inscricao_estadual, aliquota_padrao_nf FROM empresa_config WHERE id = 1"
         res = self._executar_query(query)
         if res:
             return res[0]
@@ -358,7 +380,8 @@ class BancoDadosOrcamento:
         query = """
         UPDATE empresa_config 
         SET nome = :nome, cnpj = :cnpj, end_linha1 = :end_linha1, end_linha2 = :end_linha2, 
-            telefone = :telefone, email = :email 
+            telefone = :telefone, email = :email, inscricao_municipal = :inscricao_municipal,
+            inscricao_estadual = :inscricao_estadual, aliquota_padrao_nf = :aliquota_padrao_nf
         WHERE id = 1
         """
         params = {
@@ -367,13 +390,18 @@ class BancoDadosOrcamento:
             "end_linha1": dados.get('end_linha1',''),
             "end_linha2": dados.get('end_linha2',''),
             "telefone": dados.get('telefone',''),
-            "email": dados.get('email','')
+            "email": dados.get('email',''),
+            "inscricao_municipal": dados.get('inscricao_municipal',''),
+            "inscricao_estadual": dados.get('inscricao_estadual',''),
+            "aliquota_padrao_nf": float(dados.get('aliquota_padrao_nf', 6.0))
         }
         return self._executar_comando(query, params)
 
     def salvar_orcamento(self, origem_arquivo: str, mao_de_obra: float, material: float, total: float, 
                         itens: List[Dict[str, Any]] = None, id_edicao: Optional[int] = None, 
-                        desconto: float = 0.0, acrescimo: float = 0.0) -> Optional[int]:
+                        desconto: float = 0.0, acrescimo: float = 0.0,
+                        emitir_nf: int = 0, aliquota_nf: float = 6.0, valor_imposto_nf: float = 0.0,
+                        numero_nf: str = "", chave_acesso_nf: str = "") -> Optional[int]:
         data_atual = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         conn = None
         cursor = None
@@ -389,7 +417,12 @@ class BancoDadosOrcamento:
                     total_material = :total_material, 
                     total_geral = :total_geral, 
                     valor_desconto = :valor_desconto, 
-                    valor_acrescimo = :valor_acrescimo 
+                    valor_acrescimo = :valor_acrescimo,
+                    emitir_nf = :emitir_nf,
+                    aliquota_nf = :aliquota_nf,
+                    valor_imposto_nf = :valor_imposto_nf,
+                    numero_nf = :numero_nf,
+                    chave_acesso_nf = :chave_acesso_nf
                 WHERE id = :id
                 """
                 cursor.execute(query_update, {
@@ -399,6 +432,11 @@ class BancoDadosOrcamento:
                     "total_geral": total,
                     "valor_desconto": desconto,
                     "valor_acrescimo": acrescimo,
+                    "emitir_nf": emitir_nf,
+                    "aliquota_nf": aliquota_nf,
+                    "valor_imposto_nf": valor_imposto_nf,
+                    "numero_nf": numero_nf,
+                    "chave_acesso_nf": chave_acesso_nf,
                     "id": id_edicao
                 })
                 orcamento_id = id_edicao
@@ -407,8 +445,8 @@ class BancoDadosOrcamento:
                 id_var = cursor.var(oracledb.NUMBER)
                 query_insert = """
                 INSERT INTO historico_orcamentos 
-                (origem_arquivo, total_mao_de_obra, total_material, total_geral, valor_desconto, valor_acrescimo, data_registro)
-                VALUES (:origem_arquivo, :total_mao_de_obra, :total_material, :total_geral, :valor_desconto, :valor_acrescimo, :data_registro)
+                (origem_arquivo, total_mao_de_obra, total_material, total_geral, valor_desconto, valor_acrescimo, data_registro, emitir_nf, aliquota_nf, valor_imposto_nf, numero_nf, chave_acesso_nf)
+                VALUES (:origem_arquivo, :total_mao_de_obra, :total_material, :total_geral, :valor_desconto, :valor_acrescimo, :data_registro, :emitir_nf, :aliquota_nf, :valor_imposto_nf, :numero_nf, :chave_acesso_nf)
                 RETURNING id INTO :id_retorno
                 """
                 cursor.execute(query_insert, {
@@ -419,6 +457,11 @@ class BancoDadosOrcamento:
                     "valor_desconto": desconto,
                     "valor_acrescimo": acrescimo,
                     "data_registro": data_atual,
+                    "emitir_nf": emitir_nf,
+                    "aliquota_nf": aliquota_nf,
+                    "valor_imposto_nf": valor_imposto_nf,
+                    "numero_nf": numero_nf,
+                    "chave_acesso_nf": chave_acesso_nf,
                     "id_retorno": id_var
                 })
                 orcamento_id = int(id_var.getvalue()[0])
@@ -456,7 +499,7 @@ class BancoDadosOrcamento:
 
     def obter_historico(self) -> List[Dict[str, Any]]:
         query = """
-        SELECT id, data_registro, origem_arquivo, total_geral, valor_desconto, valor_acrescimo, situacao, forma_pagamento 
+        SELECT id, data_registro, origem_arquivo, total_geral, valor_desconto, valor_acrescimo, situacao, forma_pagamento, emitir_nf, aliquota_nf, valor_imposto_nf, numero_nf, chave_acesso_nf 
         FROM historico_orcamentos 
         ORDER BY id DESC
         """
@@ -471,7 +514,12 @@ class BancoDadosOrcamento:
                 "desconto": r.get("valor_desconto"),
                 "acrescimo": r.get("valor_acrescimo"),
                 "situacao": r.get("situacao") or "Aguardando",
-                "forma_pagamento": r.get("forma_pagamento") or "Pendente"
+                "forma_pagamento": r.get("forma_pagamento") or "Pendente",
+                "emitir_nf": r.get("emitir_nf") or 0,
+                "aliquota_nf": r.get("aliquota_nf") or 6.0,
+                "valor_imposto_nf": r.get("valor_imposto_nf") or 0.0,
+                "numero_nf": r.get("numero_nf") or "",
+                "chave_acesso_nf": r.get("chave_acesso_nf") or ""
             })
         return historico
         

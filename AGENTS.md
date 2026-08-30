@@ -108,12 +108,21 @@ Este documento atua como o registro oficial das intervenções arquiteturais e m
   3. **Prevenção de Loops de Eventos:** Implementada trava de sincronização (`_bloqueio_sync_financeiro`) no Tkinter e separação de handlers na Web para evitar atualizações recursivas ou travamentos de cursor.
   4. **Sincronização com o Ciclo de Vida do Orçamento:** Os campos percentuais são recalculados automaticamente na adição/remoção de itens no carrinho (`_recalcular_campos_porcentagem`), na reidratação de orçamentos passados do histórico (`reidratar_orcamento_antigo`) e devidamente limpos na criação de um novo orçamento (`limpar_sessao`).
 
+### 19. Suporte a Nota Fiscal e Gerador de Espelho DANFE (GUI Desktop, Web & OCI)
+- **Recurso Implementado:** Atendendo ao modelo do arquivo `PARK BOULEVARD - CNPJ.pdf`, adicionou-se a capacidade de gerenciar impostos e emitir espelho no formato DANFE / NFS-e.
+- **Solução Técnica:**
+  1. **Banco de Dados & Schema (`database.py`, OCI/Supabase):** Adicionadas colunas fiscais `inscricao_municipal`, `inscricao_estadual`, `aliquota_padrao_nf` na tabela `empresa_config` e `emitir_nf`, `aliquota_nf`, `valor_imposto_nf`, `numero_nf`, `chave_acesso_nf` em `historico_orcamentos` com rotinas de `ALTER TABLE` gracioso.
+  2. **Controle Financeiro (`app.py` & `orcamentos/page.tsx`):** Inseridos o checkbox `[x] Emitir NF?` e campo de alíquota `%` com cálculo dinâmico do imposto de Nota Fiscal em tempo real sobre o subtotal do orçamento.
+  3. **Gerador de PDF DANFE (`gerador_pdf.py` & `pdf.service.ts`):** Desenvolvida a classe `GeradorPDFDanfe` (Python FPDF) e a função `gerarPDFDanfe` (Web jsPDF) que renderizam o documento com layout idêntico ao padrão oficial da DANFE (cabeçalho de recebimento, chave de acesso, dados do emitente/destinatário, retenção de ISSQN, CFOP 5933 e informações complementares IBPT).
+  4. **Emissão pelo Histórico:** Adicionado botão `📄 DANFE` em cada card do histórico para exportação instantânea do espelho em PDF.
+
 ---
 
 ## 📋 Status da Auditoria de Qualidade
 
 - **Gerador de PDF (Design & Margens):** ✅ Estável (Fundo azul claro, logo alinhada, margens superior (6mm) e inferior (5.5mm) perfeitamente ajustadas)
 - **Gerador de PDF (Tipografia):** ✅ Estável (Fonte 'normal' respeitada)
+- **Gerador Espelho DANFE / NFS-e:** ✅ Estável (Layout idêntico a PARK BOULEVARD - CNPJ.pdf com cálculo automático de ISSQN)
 - **Conexão com Banco de Dados (Nuvem):** ⚙️ Pronto para Uso (Migrado do Supabase para OCI via driver `oracledb` Thin, necessitando apenas da parametrização do arquivo de configurações local pelo usuário)
 - **Organização do Orçamento (GUI Desktop & Web):** ✅ Estável (Ambientes ativos e ordenação ▲/▼ funcionais e sincronizados)
 - **Gestão de Orçamentos (Situação & Pagamento):** ✅ Estável (Filtros, dropdowns e transições inteligentes ativos)
@@ -121,6 +130,7 @@ Este documento atua como o registro oficial das intervenções arquiteturais e m
 - **Autocomplete de Clientes (GUI Desktop):** ✅ Estável (Debounce de 300ms e foco assíncrono resolvidos)
 - **Filtro de Clientes (GUI Desktop & Web):** ✅ Estável (Pesquisa dinâmica por Nome ou Telefone via debounce e filtragem local)
 - **Ajustes Finais Bidirecionais (R$ ↔ %):** ✅ Estável (Desconto e Acréscimo com conversão instantânea em tempo real)
+- **Nota Fiscal & Alíquotas (R$ / %):** ✅ Estável (Opção [x] Emitir NF com discriminação no PDF padrão e emissão de DANFE)
 - **Idioma e Padronização:** ✅ 100% PT-BR preservado
 - **Limpeza do Projeto:** ✅ Concluída (Removidas dependências pesadas do Supabase do empacotamento)
 - **Sincronização de Preços (Catálogo → Orçamento):** ✅ Estável (Atualização automática ao clicar "Atualizar Orçamento")

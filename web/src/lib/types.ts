@@ -44,6 +44,13 @@ export interface HistoricoOrcamento {
   total_geral?: number;
   valor_desconto?: number;
   valor_acrescimo?: number;
+  situacao?: string;
+  forma_pagamento?: string;
+  emitir_nf?: boolean;
+  aliquota_nf?: number;
+  valor_imposto_nf?: number;
+  numero_nf?: string;
+  chave_acesso_nf?: string;
 }
 
 export interface EmpresaConfig {
@@ -54,6 +61,9 @@ export interface EmpresaConfig {
   end_linha2?: string;
   telefone?: string;
   email?: string;
+  inscricao_municipal?: string;
+  inscricao_estadual?: string;
+  aliquota_padrao_nf?: number;
   updated_at?: string;
 }
 

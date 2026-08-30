@@ -62,7 +62,10 @@ export async function salvarOrcamento(
   itens: ItemOrcamento[],
   idEdicao?: number,
   desconto: number = 0,
-  acrescimo: number = 0
+  acrescimo: number = 0,
+  emitirNf: boolean = false,
+  aliquotaNf: number = 6.0,
+  valorImpostoNf: number = 0
 ): Promise<number | null> {
   const dataAtual = new Date().toISOString();
 
@@ -78,6 +81,9 @@ export async function salvarOrcamento(
         valor_desconto: desconto,
         valor_acrescimo: acrescimo,
         data_registro: dataAtual,
+        emitir_nf: emitirNf,
+        aliquota_nf: aliquotaNf,
+        valor_imposto_nf: valorImpostoNf,
       })
       .eq('id', idEdicao);
 
@@ -133,6 +139,9 @@ export async function salvarOrcamento(
       total_geral: total,
       valor_desconto: desconto,
       valor_acrescimo: acrescimo,
+      emitir_nf: emitirNf,
+      aliquota_nf: aliquotaNf,
+      valor_imposto_nf: valorImpostoNf,
     })
     .select('id')
     .single();
@@ -160,7 +169,6 @@ export async function salvarOrcamento(
 
     if (errItens) {
       log.error('Falha ao inserir itens do novo orçamento', errItens);
-      // Rollback manual: remove o mestre órfão
       await supabase.from('historico_orcamentos').delete().eq('id', novoId);
       return null;
     }
