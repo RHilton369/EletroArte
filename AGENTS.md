@@ -136,6 +136,14 @@ Este documento atua como o registro oficial das intervenções arquiteturais e m
   3. **Seção TRANSPORTADOR/VOLUMES TRANSPORTADOS:** Implementada seção completa com 3 linhas de campos: Row 1 (`RAZÃO SOCIAL` | `FRETE POR CONTA: 9 - Sem Frete` | `CÓDIGO ANTT` | `PLACA DO VEÍCULO` | `UF` | `CNPJ/CPF`), Row 2 (`ENDEREÇO` | `MUNICÍPIO` | `UF` | `INSCRIÇÃO ESTADUAL`) e Row 3 (`QUANTIDADE` | `ESPÉCIE` | `MARCA` | `NUMERAÇÃO` | `PESO BRUTO` | `PESO LÍQUIDO`).
   4. **Tabela de Produtos/Serviços Expandida para 13 Colunas:** As 10 colunas anteriores foram expandidas para 13 conforme o padrão DANFE oficial, adicionando `BC/ICMS`, `VLR.ICMS`, `ALIQ ICMS` e `ALIQ IPI` (com valores zerados para prestação de serviço). Larguras recalibradas: `10+56+12+8+10+8+12+18+18+12+10+10+10 = 194mm`. Font do header reduzida para 4.5pt e do body para 6.5pt para acomodar todas as colunas.
 
+### 22. Alinhamento Físico de 100% com DANFE Original (GUI Desktop & Web)
+- **Comparação Detalhada com `PARK BOULEVARD - CNPJ.pdf`:**
+  1. **Reposicionamento do PROTOCOLO DE AUTORIZAÇÃO DE USO:** Movido do cabeçalho superior direito para a Linha 1 da seção `NATUREZA DA OPERAÇÃO` (lado direito, a partir de X=124mm), exatamente como na nota original.
+  2. **Quadro Interno da Chave de Acesso:** Adicionado retângulo interno delimitador com borda preta ao redor do label `CHAVE DE ACESSO` e da sequência de 44 dígitos no bloco `CONTROLE DO FISCO`.
+  3. **Divisórias Precisas da Natureza da Operação:** Linha vertical em X=124mm na Linha 1 (separando Natureza do Protocolo) e duas linhas verticais em X=72mm e X=124mm na Linha 2 (`INSCRIÇÃO ESTADUAL`, `INSCRIÇÃO ESTADUAL DO SUBST. TRIB.` e `CNPJ / CPF`). O texto `PRESTAÇÃO DE SERVIÇO` agora possui respiro amplo sem nenhum corte visual.
+  4. **Tabela de Produtos com 14 Colunas Oficiais:** Atualizada para 14 colunas completas (`CÓDIGO`, `DESCRIÇÃO DO PRODUTO/SERVIÇO`, `NCM/SH`, `CST`, `CFOP`, `UNID.`, `QTD.`, `VLR. UNIT.`, `VLR. TOTAL`, `BC ICMS`, `VLR. ICMS`, `VLR. IPI`, `ALÍQ. ICMS`, `ALÍQ. IPI`), com 4 casas decimais para `QTD.` e `VLR. UNIT.` (`70,0000` e `46,0000`), sem o prefixo "R$".
+  5. **Padronização Monetária dos Blocos:** Removido o prefixo "R$" em Fatura, Imposto, ISSQN e Dados Adicionais, seguindo o padrão oficial da DANFE.
+
 ---
 
 ## 📋 Status da Auditoria de Qualidade
