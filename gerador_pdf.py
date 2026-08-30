@@ -396,8 +396,11 @@ class GeradorPDFDanfe:
                 logger.warning(f"Não foi possível desenhar logo no DANFE: {e}")
                 tem_logo = False
 
-        nome_emp = self.emp.get('nome', 'RAIMUNDO HILTON OLIVEIRA')
-        end_txt = f"{self.emp.get('end_linha1', 'ST CHÁCARA 129, B - LOJA 04 - SETOR HABITACIONAL')}\n{self.emp.get('end_linha2', '(VICENTE PIRES), BRASÍLIA, DF - CEP:72001-800')}\nFone/Fax: Tel: {self.emp.get('telefone', '(61)99123-2518 / 99833-2518')}"
+        nome_emp = str(self.emp.get('nome') or 'RAIMUNDO HILTON OLIVEIRA')
+        end1 = str(self.emp.get('end_linha1') or 'ST CHÁCARA 129, B - LOJA 04 - SETOR HABITACIONAL')
+        end2 = str(self.emp.get('end_linha2') or '(VICENTE PIRES), BRASÍLIA, DF - CEP:72001-800')
+        tel = str(self.emp.get('telefone') or '(61)99123-2518 / 99833-2518')
+        end_txt = f"{end1}\n{end2}\nFone/Fax: Tel: {tel}"
 
         if tem_logo:
             pdf.set_xy(32, 22.5)
@@ -467,11 +470,12 @@ class GeradorPDFDanfe:
         pdf.line(72, 54, 72, 59)
         pdf.line(124, 54, 124, 59)
 
-        cnpj_emp = self.emp.get('cnpj', '20.807.241/0001-54')
+        cnpj_emp = str(self.emp.get('cnpj') or '20.807.241/0001-54')
         cnpj_emp_limpo = cnpj_emp.replace('CNPJ:', '').strip()
 
+        ie_emp = str(self.emp.get('inscricao_estadual') or '0771984200111').replace('.', '').replace('/', '').replace('-', '')
         pdf.set_xy(9, 54.5); pdf.set_font("Arial", '', 5); pdf.cell(61, 2.2, self._c("INSCRIÇÃO ESTADUAL"))
-        pdf.set_xy(9, 56.5); pdf.set_font("Arial", '', 7); pdf.cell(61, 2.5, self._c(self.emp.get('inscricao_estadual', '0771984200111').replace('.', '').replace('/', '').replace('-', '')))
+        pdf.set_xy(9, 56.5); pdf.set_font("Arial", '', 7); pdf.cell(61, 2.5, self._c(ie_emp))
 
         pdf.set_xy(73, 54.5); pdf.set_font("Arial", '', 5); pdf.cell(49, 2.2, self._c("INSCRIÇÃO ESTADUAL DO SUBST. TRIB."))
 
@@ -498,30 +502,31 @@ class GeradorPDFDanfe:
         pdf.line(138, 75.6, 138, 82)
         pdf.line(168, 75.6, 168, 82)
 
-        cli_nome_limpo = self.ficha.get('nome', self.cliente).replace(" _ ", " - ").strip()
+        cli_nome_raw = (self.ficha.get('nome') if self.ficha else None) or self.cliente or ''
+        cli_nome_limpo = str(cli_nome_raw).replace(" _ ", " - ").strip()
         dt_atual = datetime.now().strftime("%d/%m/%Y")
         hr_atual = datetime.now().strftime("%H:%M")
 
         pdf.set_xy(9, 63.5); pdf.set_font("Arial", '', 5); pdf.cell(125, 2.5, "NOME/RAZÃO SOCIAL")
         pdf.set_xy(9, 66); pdf.set_font("Arial", 'B', 7); pdf.cell(125, 3, self._c(cli_nome_limpo))
         pdf.set_xy(136, 63.5); pdf.set_font("Arial", '', 5); pdf.cell(31, 2.5, "CNPJ/CPF")
-        pdf.set_xy(136, 66); pdf.set_font("Arial", '', 7); pdf.cell(31, 3, self._c(self.ficha.get('cpf_cnpj', '')))
+        pdf.set_xy(136, 66); pdf.set_font("Arial", '', 7); pdf.cell(31, 3, self._c(str(self.ficha.get('cpf_cnpj') or '')))
         pdf.set_xy(169, 63.5); pdf.set_font("Arial", '', 5); pdf.cell(32, 2.5, "DATA DA EMISSÃO")
         pdf.set_xy(169, 66); pdf.set_font("Arial", '', 7); pdf.cell(32, 3, dt_atual)
 
         pdf.set_xy(9, 69.8); pdf.set_font("Arial", '', 5); pdf.cell(90, 2.5, "ENDEREÇO")
-        pdf.set_xy(9, 72.3); pdf.set_font("Arial", '', 7); pdf.cell(90, 3, self._c(self.ficha.get('endereco', '')))
+        pdf.set_xy(9, 72.3); pdf.set_font("Arial", '', 7); pdf.cell(90, 3, self._c(str(self.ficha.get('endereco') or '')))
         pdf.set_xy(101, 69.8); pdf.set_font("Arial", '', 5); pdf.cell(40, 2.5, "BAIRRO/DISTRITO")
-        pdf.set_xy(101, 72.3); pdf.set_font("Arial", '', 7); pdf.cell(40, 3, self._c(self.ficha.get('bairro', '')))
+        pdf.set_xy(101, 72.3); pdf.set_font("Arial", '', 7); pdf.cell(40, 3, self._c(str(self.ficha.get('bairro') or '')))
         pdf.set_xy(143, 69.8); pdf.set_font("Arial", '', 5); pdf.cell(24, 2.5, "CEP")
-        pdf.set_xy(143, 72.3); pdf.set_font("Arial", '', 7); pdf.cell(24, 3, self._c(self.ficha.get('cep', '')))
+        pdf.set_xy(143, 72.3); pdf.set_font("Arial", '', 7); pdf.cell(24, 3, self._c(str(self.ficha.get('cep') or '')))
         pdf.set_xy(169, 69.8); pdf.set_font("Arial", '', 5); pdf.cell(32, 2.5, "DATA DE ENTRADA/SAÍDA")
         pdf.set_xy(169, 72.3); pdf.set_font("Arial", '', 7); pdf.cell(32, 3, dt_atual)
 
         pdf.set_xy(9, 76.1); pdf.set_font("Arial", '', 5); pdf.cell(78, 2.5, "MUNÍCIPIO")
-        pdf.set_xy(9, 78.6); pdf.set_font("Arial", '', 7); pdf.cell(78, 3, self._c(self.ficha.get('cidade', 'BRASÍLIA')))
+        pdf.set_xy(9, 78.6); pdf.set_font("Arial", '', 7); pdf.cell(78, 3, self._c(str(self.ficha.get('cidade') or 'BRASÍLIA')))
         pdf.set_xy(89, 76.1); pdf.set_font("Arial", '', 5); pdf.cell(34, 2.5, "FONE/FAX")
-        pdf.set_xy(89, 78.6); pdf.set_font("Arial", '', 7); pdf.cell(34, 3, self._c(self.ficha.get('telefone', '')))
+        pdf.set_xy(89, 78.6); pdf.set_font("Arial", '', 7); pdf.cell(34, 3, self._c(str(self.ficha.get('telefone') or '')))
         pdf.set_xy(125, 76.1); pdf.set_font("Arial", '', 5); pdf.cell(12, 2.5, "UF")
         pdf.set_xy(125, 78.6); pdf.set_font("Arial", '', 7); pdf.cell(12, 3, self._c(self.ficha.get('estado', 'DF')))
         pdf.set_xy(139, 76.1); pdf.set_font("Arial", '', 5); pdf.cell(28, 2.5, "INSCRIÇÃO ESTADUAL")
@@ -655,8 +660,9 @@ class GeradorPDFDanfe:
         pdf.line(105, y_iss_box, 105, y_iss_box+9)
         pdf.line(154, y_iss_box, 154, y_iss_box+9)
 
+        im_emp = str(self.emp.get('inscricao_municipal') or '0771984200111').replace('.', '').replace('/', '').replace('-', '')
         pdf.set_xy(9, y_iss_box+1); pdf.set_font("Arial", '', 5); pdf.cell(46, 2.5, self._c("INSCRIÇÃO MUNICIPAL"))
-        pdf.set_xy(9, y_iss_box+4); pdf.set_font("Arial", '', 7); pdf.cell(46, 3, self._c(self.emp.get('inscricao_municipal', '0771984200111').replace('.', '').replace('/', '').replace('-', '')))
+        pdf.set_xy(9, y_iss_box+4); pdf.set_font("Arial", '', 7); pdf.cell(46, 3, self._c(im_emp))
         
         pdf.set_xy(57, y_iss_box+1); pdf.set_font("Arial", '', 5); pdf.cell(47, 2.5, "VALOR TOTAL DOS SERVIÇOS")
         pdf.set_xy(57, y_iss_box+4); pdf.set_font("Arial", 'B', 7); pdf.cell(46, 3, self._f(self.total_servicos), align='R')
