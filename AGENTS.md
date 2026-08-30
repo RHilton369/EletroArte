@@ -116,6 +116,17 @@ Este documento atua como o registro oficial das intervenções arquiteturais e m
   3. **Gerador de PDF DANFE (`gerador_pdf.py` & `pdf.service.ts`):** Desenvolvida a classe `GeradorPDFDanfe` (Python FPDF) e a função `gerarPDFDanfe` (Web jsPDF) que renderizam o documento com layout idêntico ao padrão oficial da DANFE (cabeçalho de recebimento, chave de acesso, dados do emitente/destinatário, retenção de ISSQN, CFOP 5933 e informações complementares IBPT).
   4. **Emissão pelo Histórico:** Adicionado botão `📄 DANFE` em cada card do histórico para exportação instantânea do espelho em PDF.
 
+### 20. Refinamento de Alta Fidelidade do Espelho DANFE / NFS-e (GUI Desktop & Web)
+- **Análise Minuciosa Comparativa:** Realizada auditoria campo a campo do documento oficial `PARK BOULEVARD - CNPJ.pdf` em relação aos geradores Python e TypeScript.
+- **Melhorias Aplicadas:**
+  1. **Linha Pontilhada de Destaque:** Substituída a linha contínua do canhoto de recebimento por uma linha pontilhada (`dashed_line` / `setLineDashPattern` em Y=19.5mm) para marcar o local exato do destaque do recibo.
+  2. **Chave de Acesso Formatada:** A Chave de Acesso de 44 dígitos foi padronizada e formatada em 11 blocos de 4 dígitos separados por espaços (`5326 0820 8072...`), perfeitamente alinhada no cabeçalho.
+  3. **Campos da Natureza da Operação:** Adicionado o prefixo `CNPJ: ` no valor da empresa para corresponder ao padrão visual da nota (`CNPJ: 20.807.241/0001-54`).
+  4. **Grade de Destinatário/Remetente:** Corrigidas as divisórias verticais para que não cruzem linhas indevidamente, alinhando exatamente os blocos de Endereço, Bairro, CEP, Município, Fone/Fax, UF e Hora de Entrada/Saída.
+  5. **Tabela de Produtos/Serviços (10 Colunas):** Ajustada a tabela para conter a coluna `CST` (8mm) ao lado de `NCM/SH` (12mm), `CFOP` (10mm) e `UNID.` (10mm), mantendo a largura total exata de 194mm.
+  6. **Cálculo de ISSQN em 4 Colunas:** Reestruturado o bloco de ISSQN com 3 divisórias verticais em X=56mm, 105mm e 154mm (`INSCRIÇÃO MUNICIPAL`, `VALOR TOTAL DOS SERVIÇOS`, `BASE DE CÁLCULO DO ISSQN` e `VALOR DO ISSQN`).
+  7. **Reservado ao Fisco:** Adicionada a divisória vertical em X=138mm no bloco de Dados Adicionais com a etiqueta `RESERVADO AO FISCO`.
+
 ---
 
 ## 📋 Status da Auditoria de Qualidade
