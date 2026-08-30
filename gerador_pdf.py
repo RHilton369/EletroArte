@@ -458,12 +458,8 @@ class GeradorPDFDanfe:
         # 3. NATUREZA DA OPERAÇÃO (Y: 49, H: 10)
         pdf.rect(8, 49, 194, 10)
         pdf.line(8, 54, 202, 54)
-        pdf.line(75, 49, 75, 59); pdf.line(120, 49, 120, 59)
-        pdf.set_xy(9, 49.5); pdf.set_font("Arial", '', 5); pdf.cell(65, 2.5, "NATUREZA DA OPERAÇÃO")
-        pdf.set_xy(9, 54.5); pdf.set_font("Arial", 'B', 7.5); pdf.cell(65, 3.5, self._c("PRESTAÇÃO DE SERVIÇO"))
-        
-        pdf.set_xy(76, 49.5); pdf.set_font("Arial", '', 5); pdf.cell(43, 2.5, "INSCRIÇÃO ESTADUAL")
-        pdf.set_xy(76, 54.5); pdf.set_font("Arial", '', 7); pdf.cell(43, 3.5, self._c(self.emp.get('inscricao_estadual', '07.719.842/001-11')))
+        # Row 2 vertical dividers only (Row 1 = NATUREZA spans full width)
+        pdf.line(75, 54, 75, 59); pdf.line(120, 54, 120, 59)
 
         cnpj_emp = self.emp.get('cnpj', '20.807.241/0001-54')
         if not cnpj_emp.startswith("CNPJ:"):
@@ -471,8 +467,18 @@ class GeradorPDFDanfe:
         else:
             cnpj_emp_str = cnpj_emp
 
-        pdf.set_xy(121, 49.5); pdf.set_font("Arial", '', 5); pdf.cell(80, 2.5, "CNPJ / CPF")
-        pdf.set_xy(121, 54.5); pdf.set_font("Arial", 'B', 7.5); pdf.cell(80, 3.5, self._c(cnpj_emp_str))
+        # Row 1: NATUREZA DA OPERAÇÃO (largura total, sem divisórias verticais)
+        pdf.set_xy(9, 49.5); pdf.set_font("Arial", '', 5); pdf.cell(192, 2.5, self._c("NATUREZA DA OPERAÇÃO"))
+        pdf.set_xy(9, 52); pdf.set_font("Arial", 'B', 7.5); pdf.cell(192, 3, self._c("PRESTAÇÃO DE SERVIÇO"))
+
+        # Row 2: INSCRIÇÃO ESTADUAL | INSCRIÇÃO ESTADUAL DO SUBST. TRIB. | CNPJ/CPF
+        pdf.set_xy(9, 54.5); pdf.set_font("Arial", '', 5); pdf.cell(65, 2.5, self._c("INSCRIÇÃO ESTADUAL"))
+        pdf.set_xy(9, 56.5); pdf.set_font("Arial", '', 7); pdf.cell(65, 3, self._c(self.emp.get('inscricao_estadual', '07.719.842/001-11')))
+
+        pdf.set_xy(76, 54.5); pdf.set_font("Arial", '', 5); pdf.cell(43, 2.5, self._c("INSCRIÇÃO ESTADUAL DO SUBST. TRIB."))
+
+        pdf.set_xy(121, 54.5); pdf.set_font("Arial", '', 5); pdf.cell(80, 2.5, "CNPJ / CPF")
+        pdf.set_xy(121, 56.5); pdf.set_font("Arial", 'B', 7.5); pdf.cell(80, 3, self._c(cnpj_emp_str))
 
         # 4. DESTINATÁRIO / REMETENTE (Y: 60, H: 22)
         pdf.set_y(60)
@@ -531,71 +537,114 @@ class GeradorPDFDanfe:
         pdf.set_xy(9, 87); pdf.set_font("Arial", '', 6.5)
         pdf.cell(192, 3, self._c(f"/ Num.: {self.orcamento_id} / V. Orig.: R$ {self._f(self.total_servicos)} / V. Desc.: R$ 0,00 / V. Liq.: R$ {self._f(self.total_servicos)}"))
 
-        # 6. CÁLCULO DO IMPOSTO (Y: 92.5, H: 14)
+        # 6. CÁLCULO DO IMPOSTO (Y: 92.5) — 2 Linhas conforme DANFE oficial
         pdf.set_y(92.5)
-        pdf.set_font("Arial", 'B', 6); pdf.cell(194, 3, "CÁLCULO DO IMPOSTO", ln=True)
-        pdf.rect(8, 95.5, 194, 11)
-        pdf.line(8, 101, 202, 101)
+        pdf.set_font("Arial", 'B', 6); pdf.cell(194, 3, self._c("CÁLCULO DO IMPOSTO"), ln=True)
+        pdf.rect(8, 95.5, 194, 13)
+        pdf.line(8, 102, 202, 102)
+        # Row 1: 5 colunas (verticais apenas na Row 1)
         w_col = 194 / 5.0
         for i in range(1, 5):
-            pdf.line(8 + i*w_col, 95.5, 8 + i*w_col, 106.5)
-
-        headers_imp = ["BASE DE CÁLCULO DO ICMS", "VALOR DO ICMS", "BASE DE CÁLCULO ICMS ST", "VALOR DO ICMS ST", "VALOR TOTAL DOS PRODUTOS"]
+            pdf.line(8 + i*w_col, 95.5, 8 + i*w_col, 102)
+        headers_imp = [self._c("BASE DE CÁLCULO DO ICMS"), self._c("VALOR DO ICMS"), self._c("BASE DE CÁLCULO ICMS ST"), self._c("VALOR DO ICMS ST"), "VALOR TOTAL DOS PRODUTOS"]
         vals_imp = ["0,00", "0,00", "0,00", "0,00", self._f(self.total_servicos)]
         for i in range(5):
             pdf.set_xy(9 + i*w_col, 96); pdf.set_font("Arial", '', 5); pdf.cell(w_col-2, 2.5, headers_imp[i])
-            pdf.set_xy(9 + i*w_col, 101.5); pdf.set_font("Arial", '', 7); pdf.cell(w_col-2, 3, vals_imp[i], align='R')
+            pdf.set_xy(9 + i*w_col, 98.5); pdf.set_font("Arial", '', 7); pdf.cell(w_col-2, 3, vals_imp[i], align='R')
+        # Row 2: 6 colunas (verticais apenas na Row 2)
+        w_col2 = 194 / 6.0
+        for i in range(1, 6):
+            pdf.line(8 + i*w_col2, 102, 8 + i*w_col2, 108.5)
+        headers_imp2 = ["VALOR DO FRETE", "VALOR DO SEGURO", "DESCONTO", self._c("OUTRAS DESPESAS ACESSÓRIAS"), "VALOR DO IPI", "VALOR TOTAL DA NOTA"]
+        vals_imp2 = ["0,00", "0,00", "0,00", "0,00", "0,00", self._f(self.total_servicos)]
+        for i in range(6):
+            pdf.set_xy(9 + i*w_col2, 102.5); pdf.set_font("Arial", '', 5); pdf.cell(w_col2-2, 2.5, headers_imp2[i])
+            pdf.set_xy(9 + i*w_col2, 105); pdf.set_font("Arial", '', 7); pdf.cell(w_col2-2, 3, vals_imp2[i], align='R')
 
-        # 7. DADOS DO PRODUTO / SERVIÇO (Y: 107.5)
-        pdf.set_y(107.5)
-        pdf.set_font("Arial", 'B', 6); pdf.cell(194, 3, "DADOS DO PRODUTO / SERVIÇO", ln=True)
-        
-        y_tbl = 110.5
+        # 7. TRANSPORTADOR/VOLUMES TRANSPORTADOS (Y: 110)
+        pdf.set_xy(8, 110)
+        pdf.set_font("Arial", 'B', 6); pdf.cell(194, 3, "TRANSPORTADOR/VOLUMES TRANSPORTADOS", ln=True)
+        pdf.rect(8, 113, 194, 18)
+        pdf.line(8, 119, 202, 119)
+        pdf.line(8, 125, 202, 125)
+        # Row 1 verticals: RAZÃO SOCIAL | FRETE POR CONTA | CÓDIGO ANTT | PLACA VEÍCULO | UF | CNPJ/CPF
+        for x in [63, 98, 123, 153, 168]:
+            pdf.line(x, 113, x, 119)
+        pdf.set_xy(9, 113.5); pdf.set_font("Arial", '', 5); pdf.cell(53, 2.5, self._c("RAZÃO SOCIAL"))
+        pdf.set_xy(64, 113.5); pdf.set_font("Arial", '', 5); pdf.cell(33, 2.5, "FRETE POR CONTA")
+        pdf.set_xy(64, 116); pdf.set_font("Arial", '', 7); pdf.cell(33, 3, "9 - Sem Frete")
+        pdf.set_xy(99, 113.5); pdf.set_font("Arial", '', 5); pdf.cell(23, 2.5, self._c("CÓDIGO ANTT"))
+        pdf.set_xy(124, 113.5); pdf.set_font("Arial", '', 5); pdf.cell(28, 2.5, self._c("PLACA DO VEÍCULO"))
+        pdf.set_xy(154, 113.5); pdf.set_font("Arial", '', 5); pdf.cell(13, 2.5, "UF")
+        pdf.set_xy(169, 113.5); pdf.set_font("Arial", '', 5); pdf.cell(32, 2.5, "CNPJ/CPF")
+        # Row 2 verticals: ENDEREÇO | MUNICÍPIO | UF | INSCRIÇÃO ESTADUAL
+        for x in [108, 163, 178]:
+            pdf.line(x, 119, x, 125)
+        pdf.set_xy(9, 119.5); pdf.set_font("Arial", '', 5); pdf.cell(98, 2.5, self._c("ENDEREÇO"))
+        pdf.set_xy(109, 119.5); pdf.set_font("Arial", '', 5); pdf.cell(53, 2.5, self._c("MUNICÍPIO"))
+        pdf.set_xy(164, 119.5); pdf.set_font("Arial", '', 5); pdf.cell(13, 2.5, "UF")
+        pdf.set_xy(179, 119.5); pdf.set_font("Arial", '', 5); pdf.cell(22, 2.5, self._c("INSCRIÇÃO ESTADUAL"))
+        # Row 3 verticals: QUANTIDADE | ESPÉCIE | MARCA | NUMERAÇÃO | PESO BRUTO | PESO LÍQUIDO
+        w_r3 = 194 / 6.0
+        for i in range(1, 6):
+            pdf.line(8 + i*w_r3, 125, 8 + i*w_r3, 131)
+        for i, lbl in enumerate(["QUANTIDADE", self._c("ESPÉCIE"), "MARCA", self._c("NUMERAÇÃO"), "PESO BRUTO", self._c("PESO LÍQUIDO")]):
+            pdf.set_xy(9 + i*w_r3, 125.5); pdf.set_font("Arial", '', 5); pdf.cell(w_r3-2, 2.5, lbl)
+
+        # 8. DADOS DO PRODUTO / SERVIÇO (Y: 132)
+        pdf.set_y(132)
+        pdf.set_font("Arial", 'B', 6); pdf.cell(194, 3, self._c("DADOS DO PRODUTO / SERVIÇO"), ln=True)
+
+        y_tbl = 135
+        # 13 colunas conforme DANFE oficial (larguras em mm = 194mm total)
+        cw = [10, 56, 12, 8, 10, 8, 12, 18, 18, 12, 10, 10, 10]
+        cl = ["CÓDIGO", self._c("DESCRIÇÃO DO PRODUTO/SERVIÇO"), "NCM/SH", "CST", "CFOP",
+              "UNID.", "QTD.", "VLR. UNIT.", "VLR. TOTAL", "BC/ICMS", "VLR.ICMS", "ALIQ\nICMS", "ALIQ\nIPI"]
         pdf.set_fill_color(240, 240, 240)
-        pdf.set_font("Arial", 'B', 5.5)
-        pdf.rect(8, y_tbl, 12, 4.5, 'FD'); pdf.set_xy(8, y_tbl+1); pdf.cell(12, 2.5, "CÓDIGO", align='C')
-        pdf.rect(20, y_tbl, 82, 4.5, 'FD'); pdf.set_xy(20, y_tbl+1); pdf.cell(82, 2.5, "DESCRIÇÃO DO PRODUTO/SERVIÇO", align='C')
-        pdf.rect(102, y_tbl, 12, 4.5, 'FD'); pdf.set_xy(102, y_tbl+1); pdf.cell(12, 2.5, "NCM/SH", align='C')
-        pdf.rect(114, y_tbl, 8, 4.5, 'FD'); pdf.set_xy(114, y_tbl+1); pdf.cell(8, 2.5, "CST", align='C')
-        pdf.rect(122, y_tbl, 10, 4.5, 'FD'); pdf.set_xy(122, y_tbl+1); pdf.cell(10, 2.5, "CFOP", align='C')
-        pdf.rect(132, y_tbl, 10, 4.5, 'FD'); pdf.set_xy(132, y_tbl+1); pdf.cell(10, 2.5, "UNID.", align='C')
-        pdf.rect(142, y_tbl, 12, 4.5, 'FD'); pdf.set_xy(142, y_tbl+1); pdf.cell(12, 2.5, "QTD.", align='C')
-        pdf.rect(154, y_tbl, 20, 4.5, 'FD'); pdf.set_xy(154, y_tbl+1); pdf.cell(20, 2.5, "VLR. UNIT.", align='C')
-        pdf.rect(174, y_tbl, 20, 4.5, 'FD'); pdf.set_xy(174, y_tbl+1); pdf.cell(20, 2.5, "VLR. TOTAL", align='C')
-        pdf.rect(194, y_tbl, 8, 4.5, 'FD'); pdf.set_xy(194, y_tbl+1); pdf.cell(8, 2.5, "ALIQ.%", align='C')
+        pdf.set_font("Arial", 'B', 4.5)
+        cx = 8
+        for w, label in zip(cw, cl):
+            pdf.rect(cx, y_tbl, w, 5, 'FD')
+            if '\n' in label:
+                parts = label.split('\n')
+                pdf.set_xy(cx, y_tbl + 0.5); pdf.cell(w, 2, parts[0], align='C')
+                pdf.set_xy(cx, y_tbl + 2.5); pdf.cell(w, 2, parts[1], align='C')
+            else:
+                pdf.set_xy(cx, y_tbl + 1.2); pdf.cell(w, 2.5, label, align='C')
+            cx += w
 
-        pdf.set_font("Arial", '', 7)
+        pdf.set_font("Arial", '', 6.5)
         contador = 112
-        y_curr = y_tbl + 4.5
+        y_curr = y_tbl + 5
         for item in self.itens:
             if item.get('tipo') == 'Ambiente':
                 continue
-            if y_curr > 240:
+            if y_curr > 235:
                 pdf.add_page()
                 y_curr = 10
-            
-            pdf.rect(8, y_curr, 12, 5); pdf.set_xy(8, y_curr+1); pdf.cell(12, 3, str(contador), align='C')
-            pdf.rect(20, y_curr, 82, 5); pdf.set_xy(21, y_curr+1); pdf.cell(80, 3, self._c(item['descricao'][:52]), align='L')
-            pdf.rect(102, y_curr, 12, 5); pdf.set_xy(102, y_curr+1); pdf.cell(12, 3, "00", align='C')
-            pdf.rect(114, y_curr, 8, 5); pdf.set_xy(114, y_curr+1); pdf.cell(8, 3, "00", align='C')
-            pdf.rect(122, y_curr, 10, 5); pdf.set_xy(122, y_curr+1); pdf.cell(10, 3, "5933", align='C')
-            pdf.rect(132, y_curr, 10, 5); pdf.set_xy(132, y_curr+1); pdf.cell(10, 3, "UN", align='C')
-            
+
             qtd_num = float(item.get('quantidade', 1))
             qtd_str = f"{qtd_num:g}".replace('.', ',')
-            pdf.rect(142, y_curr, 12, 5); pdf.set_xy(142, y_curr+1); pdf.cell(12, 3, qtd_str, align='C')
-            
             v_unit = float(item.get('valor_unitario', 0))
-            pdf.rect(154, y_curr, 20, 5); pdf.set_xy(154, y_curr+1); pdf.cell(18, 3, self._f(v_unit), align='R')
-            
             v_tot = float(item.get('valor_total', 0))
-            pdf.rect(174, y_curr, 20, 5); pdf.set_xy(174, y_curr+1); pdf.cell(18, 3, self._f(v_tot), align='R')
-            
-            pdf.rect(194, y_curr, 8, 5); pdf.set_xy(194, y_curr+1); pdf.cell(8, 3, f"{int(self.aliquota_nf)}%", align='C')
+
+            vals = [str(contador), self._c(item['descricao'][:42]), "00", "00", "5933", "UN",
+                    qtd_str, self._f(v_unit), self._f(v_tot), "", "", "", ""]
+            aligns = ['C', 'L', 'C', 'C', 'C', 'C', 'C', 'R', 'R', 'R', 'R', 'C', 'C']
+
+            cx = 8
+            for w, val, al in zip(cw, vals, aligns):
+                pdf.rect(cx, y_curr, w, 5)
+                pad = 1 if al == 'L' else 0
+                rpad = 1 if al == 'R' else 0
+                pdf.set_xy(cx + pad, y_curr + 1)
+                pdf.cell(w - pad - rpad, 3, val, align=al)
+                cx += w
+
             y_curr += 5
             contador += 1
 
-        # 8. CÁLCULO DO ISSQN
+        # 9. CÁLCULO DO ISSQN
         y_iss = y_curr + 4
         if y_iss > 245: pdf.add_page(); y_iss = 10
         
@@ -618,7 +667,7 @@ class GeradorPDFDanfe:
         pdf.set_xy(155, y_iss_box+1); pdf.set_font("Arial", '', 5); pdf.cell(46, 2.5, "VALOR DO ISSQN")
         pdf.set_xy(155, y_iss_box+4); pdf.set_font("Arial", 'B', 7); pdf.cell(45, 3, f"R$ {self._f(self.valor_issqn)}", align='R')
 
-        # 9. DADOS ADICIONAIS
+        # 10. DADOS ADICIONAIS
         y_add = y_iss_box + 12
         if y_add > 250: pdf.add_page(); y_add = 10
         pdf.set_xy(8, y_add); pdf.set_font("Arial", 'B', 6); pdf.cell(194, 3, "DADOS ADICIONAIS", ln=True)

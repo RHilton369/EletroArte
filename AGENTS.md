@@ -128,6 +128,14 @@ Este documento atua como o registro oficial das intervenções arquiteturais e m
   7. **Reservado ao Fisco:** Adicionada a divisória vertical em X=138mm no bloco de Dados Adicionais com a etiqueta `RESERVADO AO FISCO`.
   8. **Controle do Fisco & Código de Barras (Code 128):** Implementado gerador vetorial do padrão Code 128 (Subset C) para renderizar as barras autênticas do código de barras de 44 dígitos da NF-e e inserido o cabeçalho `CONTROLE DO FISCO` no bloco superior direito.
 
+### 21. Correções de Fidelidade Estrutural do Espelho DANFE (GUI Desktop & Web)
+- **Análise Comparativa Campo a Campo:** Realizada auditoria visual minuciosa entre o documento original (`NF-e Nº 000.000.055 - PARK BOULEVARD`) e a DANFE gerada pelo sistema (`NFS-e Nº 000.000.321 - LUCIENE ARAUJO`), identificando 4 divergências estruturais.
+- **Correções Aplicadas:**
+  1. **Natureza da Operação em 2 Linhas:** A seção foi reestruturada com Row 1 (`NATUREZA DA OPERAÇÃO` / `PRESTAÇÃO DE SERVIÇO`) ocupando a largura total sem divisórias verticais, e Row 2 dividida em 3 colunas (`INSCRIÇÃO ESTADUAL` | `INSCRIÇÃO ESTADUAL DO SUBST. TRIB.` | `CNPJ/CPF`). As linhas verticais agora só existem na Row 2 (Y=54 a Y=59).
+  2. **Cálculo do Imposto — Linha 2 (6 Colunas):** Expandida a seção de Cálculo do Imposto para incluir a segunda linha oficial com 6 colunas: `VALOR DO FRETE`, `VALOR DO SEGURO`, `DESCONTO`, `OUTRAS DESPESAS ACESSÓRIAS`, `VALOR DO IPI` e `VALOR TOTAL DA NOTA`. Divisórias verticais segmentadas por linha (Row 1: 5 colunas, Row 2: 6 colunas).
+  3. **Seção TRANSPORTADOR/VOLUMES TRANSPORTADOS:** Implementada seção completa com 3 linhas de campos: Row 1 (`RAZÃO SOCIAL` | `FRETE POR CONTA: 9 - Sem Frete` | `CÓDIGO ANTT` | `PLACA DO VEÍCULO` | `UF` | `CNPJ/CPF`), Row 2 (`ENDEREÇO` | `MUNICÍPIO` | `UF` | `INSCRIÇÃO ESTADUAL`) e Row 3 (`QUANTIDADE` | `ESPÉCIE` | `MARCA` | `NUMERAÇÃO` | `PESO BRUTO` | `PESO LÍQUIDO`).
+  4. **Tabela de Produtos/Serviços Expandida para 13 Colunas:** As 10 colunas anteriores foram expandidas para 13 conforme o padrão DANFE oficial, adicionando `BC/ICMS`, `VLR.ICMS`, `ALIQ ICMS` e `ALIQ IPI` (com valores zerados para prestação de serviço). Larguras recalibradas: `10+56+12+8+10+8+12+18+18+12+10+10+10 = 194mm`. Font do header reduzida para 4.5pt e do body para 6.5pt para acomodar todas as colunas.
+
 ---
 
 ## 📋 Status da Auditoria de Qualidade

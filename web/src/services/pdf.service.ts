@@ -479,14 +479,17 @@ export async function gerarPDFDanfe(dados: DadosDanfePDF): Promise<void> {
     // 3. NATUREZA DA OPERAÇÃO
     pdf.rect(8, 49, 194, 10);
     pdf.line(8, 54, 202, 54);
-    pdf.line(75, 49, 75, 59); pdf.line(120, 49, 120, 59);
-    pdf.setFontSize(5); pdf.text('NATUREZA DA OPERAÇÃO', 9, 52);
-    pdf.setFontSize(7.5); pdf.setFont('helvetica', 'bold'); pdf.text('PRESTAÇÃO DE SERVIÇO', 9, 57.5);
-    pdf.setFontSize(5); pdf.setFont('helvetica', 'normal'); pdf.text('INSCRIÇÃO ESTADUAL', 76, 52);
-    pdf.setFontSize(7); pdf.text(emp.inscricao_estadual ?? '07.719.842/001-11', 76, 57.5);
-    pdf.setFontSize(5); pdf.text('CNPJ / CPF', 121, 52);
-    const cnpjEmpStr = (emp.cnpj ?? '20.807.241/0001-54').startsWith('CNPJ:') ? emp.cnpj : `CNPJ: ${emp.cnpj ?? '20.807.241/0001-54'}`;
-    pdf.setFontSize(7.5); pdf.setFont('helvetica', 'bold'); pdf.text(cnpjEmpStr, 121, 57.5);
+    pdf.line(75, 54, 75, 59); pdf.line(120, 54, 120, 59);
+    const cnpjEmpStr = (emp.cnpj ?? '20.807.241/0001-54').startsWith('CNPJ:') ? emp.cnpj! : `CNPJ: ${emp.cnpj ?? '20.807.241/0001-54'}`;
+    // Row 1: NATUREZA DA OPERAÇÃO (largura total, sem divisórias verticais)
+    pdf.setFontSize(5); pdf.setFont('helvetica', 'normal'); pdf.text('NATUREZA DA OPERAÇÃO', 9, 52);
+    pdf.setFontSize(7.5); pdf.setFont('helvetica', 'bold'); pdf.text('PRESTAÇÃO DE SERVIÇO', 9, 53.5);
+    // Row 2: INSCRIÇÃO ESTADUAL | INSCRIÇÃO ESTADUAL DO SUBST. TRIB. | CNPJ/CPF
+    pdf.setFontSize(5); pdf.setFont('helvetica', 'normal'); pdf.text('INSCRIÇÃO ESTADUAL', 9, 56.5);
+    pdf.setFontSize(7); pdf.text(emp.inscricao_estadual ?? '07.719.842/001-11', 9, 58.5);
+    pdf.setFontSize(5); pdf.text('INSCRIÇÃO ESTADUAL DO SUBST. TRIB.', 76, 56.5);
+    pdf.setFontSize(5); pdf.text('CNPJ / CPF', 121, 56.5);
+    pdf.setFontSize(7.5); pdf.setFont('helvetica', 'bold'); pdf.text(cnpjEmpStr, 121, 58.5);
 
     // 4. DESTINATÁRIO / REMETENTE
     pdf.setFontSize(6); pdf.setFont('helvetica', 'bold');
@@ -532,57 +535,103 @@ export async function gerarPDFDanfe(dados: DadosDanfePDF): Promise<void> {
     pdf.setFontSize(6.5); pdf.setFont('helvetica', 'normal');
     pdf.text(`/ Num.: ${idOrc} / V. Orig.: R$ ${formatarBRL(dados.totalServicos)} / V. Desc.: R$ 0,00 / V. Liq.: R$ ${formatarBRL(dados.totalServicos)}`, 9, 89.5);
 
-    // 6. CÁLCULO DO IMPOSTO
+    // 6. CÁLCULO DO IMPOSTO — 2 Linhas conforme DANFE oficial
     pdf.setFontSize(6); pdf.setFont('helvetica', 'bold'); pdf.text('CÁLCULO DO IMPOSTO', 8, 94.5);
-    pdf.rect(8, 95.5, 194, 11);
-    pdf.line(8, 101, 202, 101);
+    pdf.rect(8, 95.5, 194, 13);
+    pdf.line(8, 102, 202, 102);
+    // Row 1: 5 colunas
     const wC = 194 / 5.0;
-    for (let i = 1; i < 5; i++) pdf.line(8 + i * wC, 95.5, 8 + i * wC, 106.5);
-
+    for (let i = 1; i < 5; i++) pdf.line(8 + i * wC, 95.5, 8 + i * wC, 102);
     const hImp = ['BASE DE CÁLCULO DO ICMS', 'VALOR DO ICMS', 'BASE DE CÁLCULO ICMS ST', 'VALOR DO ICMS ST', 'VALOR TOTAL DOS PRODUTOS'];
     const vImp = ['0,00', '0,00', '0,00', '0,00', formatarBRL(dados.totalServicos)];
     for (let i = 0; i < 5; i++) {
-      pdf.setFontSize(5); pdf.setFont('helvetica', 'normal'); pdf.text(hImp[i], 9 + i * wC, 98.5);
-      pdf.setFontSize(7); pdf.text(vImp[i], 8 + (i + 1) * wC - 2, 104.5, { align: 'right' });
+      pdf.setFontSize(5); pdf.setFont('helvetica', 'normal'); pdf.text(hImp[i], 9 + i * wC, 98);
+      pdf.setFontSize(7); pdf.text(vImp[i], 8 + (i + 1) * wC - 2, 101, { align: 'right' });
+    }
+    // Row 2: 6 colunas
+    const wC2 = 194 / 6.0;
+    for (let i = 1; i < 6; i++) pdf.line(8 + i * wC2, 102, 8 + i * wC2, 108.5);
+    const hImp2 = ['VALOR DO FRETE', 'VALOR DO SEGURO', 'DESCONTO', 'OUTRAS DESPESAS ACESSÓRIAS', 'VALOR DO IPI', 'VALOR TOTAL DA NOTA'];
+    const vImp2 = ['0,00', '0,00', '0,00', '0,00', '0,00', formatarBRL(dados.totalServicos)];
+    for (let i = 0; i < 6; i++) {
+      pdf.setFontSize(5); pdf.setFont('helvetica', 'normal'); pdf.text(hImp2[i], 9 + i * wC2, 104.5);
+      pdf.setFontSize(7); pdf.text(vImp2[i], 8 + (i + 1) * wC2 - 2, 107.5, { align: 'right' });
     }
 
-    // 7. DADOS DO PRODUTO / SERVIÇO
-    pdf.setFontSize(6); pdf.setFont('helvetica', 'bold'); pdf.text('DADOS DO PRODUTO / SERVIÇO', 8, 109.5);
-    let yIt = 110.5;
-    pdf.setFillColor(240, 240, 240);
-    pdf.setFontSize(5.5);
-    pdf.rect(8, yIt, 12, 4.5, 'FD'); pdf.text('CÓDIGO', 14, yIt + 3, { align: 'center' });
-    pdf.rect(20, yIt, 82, 4.5, 'FD'); pdf.text('DESCRIÇÃO DO PRODUTO/SERVIÇO', 61, yIt + 3, { align: 'center' });
-    pdf.rect(102, yIt, 12, 4.5, 'FD'); pdf.text('NCM/SH', 108, yIt + 3, { align: 'center' });
-    pdf.rect(114, yIt, 8, 4.5, 'FD'); pdf.text('CST', 118, yIt + 3, { align: 'center' });
-    pdf.rect(122, yIt, 10, 4.5, 'FD'); pdf.text('CFOP', 127, yIt + 3, { align: 'center' });
-    pdf.rect(132, yIt, 10, 4.5, 'FD'); pdf.text('UNID.', 137, yIt + 3, { align: 'center' });
-    pdf.rect(142, yIt, 12, 4.5, 'FD'); pdf.text('QTD.', 148, yIt + 3, { align: 'center' });
-    pdf.rect(154, yIt, 20, 4.5, 'FD'); pdf.text('VLR. UNIT.', 164, yIt + 3, { align: 'center' });
-    pdf.rect(174, yIt, 20, 4.5, 'FD'); pdf.text('VLR. TOTAL', 184, yIt + 3, { align: 'center' });
-    pdf.rect(194, yIt, 8, 4.5, 'FD'); pdf.text('ALIQ.%', 198, yIt + 3, { align: 'center' });
-    yIt += 4.5;
+    // 7. TRANSPORTADOR/VOLUMES TRANSPORTADOS
+    pdf.setFontSize(6); pdf.setFont('helvetica', 'bold'); pdf.text('TRANSPORTADOR/VOLUMES TRANSPORTADOS', 8, 112);
+    pdf.rect(8, 113, 194, 18);
+    pdf.line(8, 119, 202, 119); pdf.line(8, 125, 202, 125);
+    // Row 1 verticals
+    [63, 98, 123, 153, 168].forEach(x => pdf.line(x, 113, x, 119));
+    pdf.setFontSize(5); pdf.setFont('helvetica', 'normal');
+    pdf.text('RAZÃO SOCIAL', 9, 115.5);
+    pdf.text('FRETE POR CONTA', 64, 115.5);
+    pdf.setFontSize(7); pdf.text('9 - Sem Frete', 64, 118);
+    pdf.setFontSize(5); pdf.text('CÓDIGO ANTT', 99, 115.5);
+    pdf.text('PLACA DO VEÍCULO', 124, 115.5);
+    pdf.text('UF', 154, 115.5);
+    pdf.text('CNPJ/CPF', 169, 115.5);
+    // Row 2 verticals
+    [108, 163, 178].forEach(x => pdf.line(x, 119, x, 125));
+    pdf.text('ENDEREÇO', 9, 121.5);
+    pdf.text('MUNICÍPIO', 109, 121.5);
+    pdf.text('UF', 164, 121.5);
+    pdf.text('INSCRIÇÃO ESTADUAL', 179, 121.5);
+    // Row 3 verticals
+    const wR3 = 194 / 6.0;
+    for (let i = 1; i < 6; i++) pdf.line(8 + i * wR3, 125, 8 + i * wR3, 131);
+    ['QUANTIDADE', 'ESPÉCIE', 'MARCA', 'NUMERAÇÃO', 'PESO BRUTO', 'PESO LÍQUIDO'].forEach((lbl, i) => {
+      pdf.text(lbl, 9 + i * wR3, 127.5);
+    });
 
-    pdf.setFontSize(7); pdf.setFont('helvetica', 'normal');
+    // 8. DADOS DO PRODUTO / SERVIÇO — 13 colunas
+    pdf.setFontSize(6); pdf.setFont('helvetica', 'bold'); pdf.text('DADOS DO PRODUTO / SERVIÇO', 8, 134);
+    let yIt = 135;
+    const cw = [10, 56, 12, 8, 10, 8, 12, 18, 18, 12, 10, 10, 10];
+    const clLabels = ['CÓDIGO', 'DESCRIÇÃO DO PRODUTO/SERVIÇO', 'NCM/SH', 'CST', 'CFOP', 'UNID.', 'QTD.', 'VLR. UNIT.', 'VLR. TOTAL', 'BC/ICMS', 'VLR.ICMS', 'ALIQ\nICMS', 'ALIQ\nIPI'];
+    pdf.setFillColor(240, 240, 240);
+    pdf.setFontSize(4.5); pdf.setFont('helvetica', 'bold');
+    let cx = 8;
+    cw.forEach((w, idx) => {
+      pdf.rect(cx, yIt, w, 5, 'FD');
+      const label = clLabels[idx];
+      if (label.includes('\n')) {
+        const parts = label.split('\n');
+        pdf.text(parts[0], cx + w / 2, yIt + 1.8, { align: 'center' });
+        pdf.text(parts[1], cx + w / 2, yIt + 3.8, { align: 'center' });
+      } else {
+        pdf.text(label, cx + w / 2, yIt + 3.2, { align: 'center' });
+      }
+      cx += w;
+    });
+    yIt += 5;
+
+    pdf.setFontSize(6.5); pdf.setFont('helvetica', 'normal');
     let itemCod = 112;
     for (const item of dados.itens) {
       if (item.tipo === 'Ambiente') continue;
-      if (yIt > 240) pdf.addPage();
-      pdf.rect(8, yIt, 12, 5); pdf.text(String(itemCod), 14, yIt + 3.5, { align: 'center' });
-      pdf.rect(20, yIt, 82, 5); pdf.text(item.descricao.substring(0, 52), 21, yIt + 3.5);
-      pdf.rect(102, yIt, 12, 5); pdf.text('00', 108, yIt + 3.5, { align: 'center' });
-      pdf.rect(114, yIt, 8, 5); pdf.text('00', 118, yIt + 3.5, { align: 'center' });
-      pdf.rect(122, yIt, 10, 5); pdf.text('5933', 127, yIt + 3.5, { align: 'center' });
-      pdf.rect(132, yIt, 10, 5); pdf.text('UN', 137, yIt + 3.5, { align: 'center' });
-      pdf.rect(142, yIt, 12, 5); pdf.text(String(item.quantidade).replace('.', ','), 148, yIt + 3.5, { align: 'center' });
-      pdf.rect(154, yIt, 20, 5); pdf.text(formatarBRL(item.valor_unitario), 172, yIt + 3.5, { align: 'right' });
-      pdf.rect(174, yIt, 20, 5); pdf.text(formatarBRL(item.valor_total), 192, yIt + 3.5, { align: 'right' });
-      pdf.rect(194, yIt, 8, 5); pdf.text(`${Math.round(aliqNf)}%`, 198, yIt + 3.5, { align: 'center' });
+      if (yIt > 235) pdf.addPage();
+
+      const qtdStr = String(item.quantidade).replace('.', ',');
+      const vals = [String(itemCod), item.descricao.substring(0, 42), '00', '00', '5933', 'UN',
+        qtdStr, formatarBRL(item.valor_unitario), formatarBRL(item.valor_total), '', '', '', ''];
+      const aligns: Array<'center' | 'left' | 'right'> = ['center', 'left', 'center', 'center', 'center', 'center', 'center', 'right', 'right', 'right', 'right', 'center', 'center'];
+
+      let rx = 8;
+      cw.forEach((w, idx) => {
+        pdf.rect(rx, yIt, w, 5);
+        const al = aligns[idx];
+        const xPos = al === 'left' ? rx + 1 : al === 'right' ? rx + w - 1 : rx + w / 2;
+        pdf.text(vals[idx], xPos, yIt + 3.5, { align: al });
+        rx += w;
+      });
+
       yIt += 5;
       itemCod++;
     }
 
-    // 8. CÁLCULO DO ISSQN
+    // 9. CÁLCULO DO ISSQN
     let yIss = yIt + 4;
     if (yIss > 245) { pdf.addPage(); yIss = 10; }
     pdf.setFontSize(6); pdf.setFont('helvetica', 'bold'); pdf.text('CÁLCULO DO ISSQN', 8, yIss);
@@ -604,7 +653,7 @@ export async function gerarPDFDanfe(dados: DadosDanfePDF): Promise<void> {
     pdf.setFontSize(5); pdf.setFont('helvetica', 'normal'); pdf.text('VALOR DO ISSQN', 155, yIssBox + 3.5);
     pdf.setFontSize(7); pdf.setFont('helvetica', 'bold'); pdf.text(`R$ ${formatarBRL(valIssqn)}`, 200, yIssBox + 7, { align: 'right' });
 
-    // 9. DADOS ADICIONAIS
+    // 10. DADOS ADICIONAIS
     let yAdd = yIssBox + 12;
     if (yAdd > 250) { pdf.addPage(); yAdd = 10; }
     pdf.setFontSize(6); pdf.setFont('helvetica', 'bold'); pdf.text('DADOS ADICIONAIS', 8, yAdd);
