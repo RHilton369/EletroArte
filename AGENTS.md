@@ -126,6 +126,7 @@ Este documento atua como o registro oficial das intervenções arquiteturais e m
   5. **Tabela de Produtos/Serviços (10 Colunas):** Ajustada a tabela para conter a coluna `CST` (8mm) ao lado de `NCM/SH` (12mm), `CFOP` (10mm) e `UNID.` (10mm), mantendo a largura total exata de 194mm.
   6. **Cálculo de ISSQN em 4 Colunas:** Reestruturado o bloco de ISSQN com 3 divisórias verticais em X=56mm, 105mm e 154mm (`INSCRIÇÃO MUNICIPAL`, `VALOR TOTAL DOS SERVIÇOS`, `BASE DE CÁLCULO DO ISSQN` e `VALOR DO ISSQN`).
   7. **Reservado ao Fisco:** Adicionada a divisória vertical em X=138mm no bloco de Dados Adicionais com a etiqueta `RESERVADO AO FISCO`.
+  8. **Controle do Fisco & Código de Barras (Code 128):** Implementado gerador vetorial do padrão Code 128 (Subset C) para renderizar as barras autênticas do código de barras de 44 dígitos da NF-e e inserido o cabeçalho `CONTROLE DO FISCO` no bloco superior direito.
 
 ---
 

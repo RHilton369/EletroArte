@@ -341,6 +341,48 @@ export async function gerarPDFOrcamento(dados: DadosPDF): Promise<void> {
   }
 }
 
+const CODE128_PATTERNS = [
+  '212222', '222122', '222221', '121223', '121322', '131222', '122213', '122312', '132212', '221213',
+  '221312', '231212', '112232', '122132', '122231', '113222', '123122', '123221', '223211', '221132',
+  '221231', '213212', '223112', '312131', '311222', '321122', '321221', '312212', '322112', '322211',
+  '212123', '212321', '232121', '111323', '131123', '131321', '112313', '132113', '132311', '211313',
+  '231113', '231311', '112133', '112331', '132131', '113123', '113321', '133121', '313121', '211331',
+  '231131', '213113', '213311', '213131', '311123', '311321', '331121', '312113', '312311', '332111',
+  '314111', '221411', '431111', '111224', '111422', '121124', '121421', '141122', '141221', '112214',
+  '112412', '122114', '122411', '142112', '142211', '241211', '221114', '413111', '241112', '134111',
+  '111242', '121142', '121241', '114212', '124112', '124211', '411212', '421112', '421211', '212141',
+  '214121', '412121', '111143', '111341', '131141', '114113', '114311', '411113', '411311', '113141',
+  '114131', '311141', '411131', '211412', '211214', '211232'
+];
+const STOP_PATTERN = '2331112';
+
+function desenharCodigoBarras128(pdf: jsPDF, chave: string, xCentro: number, y: number, altura: number, larguraMax = 69.0): void {
+  const digits = chave.replace(/\D/g, '').padStart(44, '0').substring(0, 44);
+  let checksum = 105;
+  const encoded = [CODE128_PATTERNS[105]];
+  for (let i = 0; i < 44; i += 2) {
+    const val = parseInt(digits.substring(i, i + 2), 10);
+    checksum += val * ((i / 2) + 1);
+    encoded.push(CODE128_PATTERNS[val]);
+  }
+  encoded.push(CODE128_PATTERNS[checksum % 103]);
+  encoded.push(STOP_PATTERN);
+  const pat = encoded.join('');
+  const totalUnits = pat.split('').reduce((sum, c) => sum + parseInt(c, 10), 0);
+  const unitW = larguraMax / totalUnits;
+  let currX = xCentro - (larguraMax / 2.0);
+  let isBar = true;
+  pdf.setFillColor(0, 0, 0);
+  for (const c of pat) {
+    const wMod = parseInt(c, 10) * unitW;
+    if (isBar) {
+      pdf.rect(currX, y, wMod, altura, 'F');
+    }
+    currX += wMod;
+    isBar = !isBar;
+  }
+}
+
 /**
  * Gera e dispara o download do espelho DANFE / NFS-e no layout oficial.
  */
@@ -414,19 +456,25 @@ export async function gerarPDFDanfe(dados: DadosDanfePDF): Promise<void> {
     pdf.text('SÉRIE: 1', 110, 43.5, { align: 'center' });
     pdf.text('Página 1 de 1', 110, 46.5, { align: 'center' });
 
-    // Chave de Acesso & Protocolo
+    // Controle do Fisco, Código de Barras & Chave de Acesso
     pdf.rect(127, 21, 75, 27);
-    pdf.setFontSize(5); pdf.setFont('helvetica', 'normal');
-    pdf.text('CHAVE DE ACESSO', 129, 23.5);
+    pdf.setFontSize(4.8); pdf.setFont('helvetica', 'normal');
+    pdf.text('CONTROLE DO FISCO', 129, 23.5);
+
+    // Código de Barras Code 128
+    desenharCodigoBarras128(pdf, chave, 164.5, 23.8, 6.0, 69.0);
+
+    pdf.setFontSize(4.8); pdf.setFont('helvetica', 'normal');
+    pdf.text('CHAVE DE ACESSO', 129, 31.8);
     pdf.setFontSize(6.8); pdf.setFont('helvetica', 'bold');
-    pdf.text(cFmt, 164.5, 27, { align: 'center' });
-    pdf.setFontSize(5); pdf.setFont('helvetica', 'normal');
-    pdf.text('Consulta de autenticidade no portal nacional da NF-e\nwww.nfe.fazenda.gov.br/portal ou no site da Sefaz Autorizadora', 164.5, 30.5, { align: 'center' });
-    pdf.line(127, 36.5, 202, 36.5);
-    pdf.setFontSize(5);
-    pdf.text('PROTOCOLO DE AUTORIZAÇÃO DE USO', 129, 39);
+    pdf.text(cFmt, 164.5, 34.5, { align: 'center' });
+    pdf.setFontSize(4.8); pdf.setFont('helvetica', 'normal');
+    pdf.text('Consulta de autenticidade no portal nacional da NF-e\nwww.nfe.fazenda.gov.br/portal ou no site da Sefaz Autorizadora', 164.5, 37.5, { align: 'center' });
+    pdf.line(127, 41.5, 202, 41.5);
+    pdf.setFontSize(4.8);
+    pdf.text('PROTOCOLO DE AUTORIZAÇÃO DE USO', 129, 43.8);
     pdf.setFontSize(6.8);
-    pdf.text(`353220016175471 - ${dtEmissao} ${hrEmissao}`, 164.5, 43, { align: 'center' });
+    pdf.text(`353220016175471 - ${dtEmissao} ${hrEmissao}`, 164.5, 46.8, { align: 'center' });
 
     // 3. NATUREZA DA OPERAÇÃO
     pdf.rect(8, 49, 194, 10);

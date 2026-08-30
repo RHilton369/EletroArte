@@ -266,6 +266,46 @@ class GeradorPDFOrcamento:
             raise
 
 
+CODE128_PATTERNS = [
+    '212222', '222122', '222221', '121223', '121322', '131222', '122213', '122312', '132212', '221213',
+    '221312', '231212', '112232', '122132', '122231', '113222', '123122', '123221', '223211', '221132',
+    '221231', '213212', '223112', '312131', '311222', '321122', '321221', '312212', '322112', '322211',
+    '212123', '212321', '232121', '111323', '131123', '131321', '112313', '132113', '132311', '211313',
+    '231113', '231311', '112133', '112331', '132131', '113123', '113321', '133121', '313121', '211331',
+    '231131', '213113', '213311', '213131', '311123', '311321', '331121', '312113', '312311', '332111',
+    '314111', '221411', '431111', '111224', '111422', '121124', '121421', '141122', '141221', '112214',
+    '112412', '122114', '122411', '142112', '142211', '241211', '221114', '413111', '241112', '134111',
+    '111242', '121142', '121241', '114212', '124112', '124211', '411212', '421112', '421211', '212141',
+    '214121', '412121', '111143', '111341', '131141', '114113', '114311', '411113', '411311', '113141',
+    '114131', '311141', '411131', '211412', '211214', '211232'
+]
+STOP_PATTERN = '2331112'
+
+def desenhar_codigo_barras_128(pdf, chave: str, x_centro: float, y: float, altura: float, largura_max: float = 69.0):
+    digits = ''.join(filter(str.isdigit, str(chave))).zfill(44)[:44]
+    checksum = 105
+    encoded = [CODE128_PATTERNS[105]]
+    for i in range(0, 44, 2):
+        val = int(digits[i:i+2])
+        checksum += val * ((i // 2) + 1)
+        encoded.append(CODE128_PATTERNS[val])
+    encoded.append(CODE128_PATTERNS[checksum % 103])
+    encoded.append(STOP_PATTERN)
+    pat = ''.join(encoded)
+    total_units = sum(int(c) for c in pat)
+    unit_w = largura_max / total_units
+    start_x = x_centro - (largura_max / 2.0)
+    pdf.set_fill_color(0, 0, 0)
+    curr_x = start_x
+    is_bar = True
+    for c in pat:
+        w_mod = int(c) * unit_w
+        if is_bar:
+            pdf.rect(curr_x, y, w_mod, altura, 'F')
+        curr_x += w_mod
+        is_bar = not is_bar
+
+
 class GeradorPDFDanfe:
     def __init__(self, cliente: str, ficha_cliente: Optional[Dict[str, Any]], 
                  itens: List[Dict[str, Any]], total_servicos: float,
@@ -390,25 +430,30 @@ class GeradorPDFDanfe:
         pdf.cell(32, 2.8, "SÉRIE: 1", align='C')
         pdf.set_xy(94, 44); pdf.cell(32, 2.8, "Página 1 de 1", align='C')
 
-        # Chave de Acesso & Protocolo (X: 127, Y: 21, W: 75, H: 27)
+        # Controle do Fisco, Código de Barras & Chave de Acesso (X: 127, Y: 21, W: 75, H: 27)
         pdf.rect(127, 21, 75, 27)
-        pdf.set_xy(128, 22); pdf.set_font("Arial", '', 5)
-        pdf.cell(73, 2.5, "CHAVE DE ACESSO")
-        pdf.set_xy(128, 24.5); pdf.set_font("Arial", 'B', 6.8)
+        pdf.set_xy(128, 21.5); pdf.set_font("Arial", '', 4.8)
+        pdf.cell(73, 2.2, "CONTROLE DO FISCO")
+
+        # Desenha o Código de Barras Code 128 (Y: 23.8 a 29.8, H: 6.0mm)
+        desenhar_codigo_barras_128(pdf, self.chave_acesso, x_centro=164.5, y=23.8, altura=6.0, largura_max=69.0)
+
+        pdf.set_xy(128, 30.2); pdf.set_font("Arial", '', 4.8)
+        pdf.cell(73, 2.2, "CHAVE DE ACESSO")
+        pdf.set_xy(128, 32.2); pdf.set_font("Arial", 'B', 6.8)
         c = self.chave_acesso
-        # Formata chave em 11 blocos de 4 dígitos separados por espaço
         c_fmt = " ".join([c[i:i+4] for i in range(0, len(c), 4)])
-        pdf.cell(73, 3.5, c_fmt, align='C')
+        pdf.cell(73, 3.2, c_fmt, align='C')
         
-        pdf.set_xy(128, 28); pdf.set_font("Arial", '', 5)
-        pdf.multi_cell(73, 2.2, self._c("Consulta de autenticidade no portal nacional da NF-e\nwww.nfe.fazenda.gov.br/portal ou no site da Sefaz Autorizadora"), align='C')
+        pdf.set_xy(128, 35.2); pdf.set_font("Arial", '', 4.8)
+        pdf.multi_cell(73, 2.0, self._c("Consulta de autenticidade no portal nacional da NF-e\nwww.nfe.fazenda.gov.br/portal ou no site da Sefaz Autorizadora"), align='C')
         
-        pdf.line(127, 36.5, 202, 36.5)
-        pdf.set_xy(128, 37.2); pdf.set_font("Arial", '', 5)
-        pdf.cell(73, 2.5, "PROTOCOLO DE AUTORIZAÇÃO DE USO")
-        pdf.set_xy(128, 40.5); pdf.set_font("Arial", '', 6.8)
+        pdf.line(127, 39.2, 202, 39.2)
+        pdf.set_xy(128, 39.8); pdf.set_font("Arial", '', 4.8)
+        pdf.cell(73, 2.2, "PROTOCOLO DE AUTORIZAÇÃO DE USO")
+        pdf.set_xy(128, 42.5); pdf.set_font("Arial", '', 6.8)
         data_prot = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
-        pdf.cell(73, 3.5, f"353220016175471 - {data_prot}", align='C')
+        pdf.cell(73, 3.2, f"353220016175471 - {data_prot}", align='C')
 
         # 3. NATUREZA DA OPERAÇÃO (Y: 49, H: 10)
         pdf.rect(8, 49, 194, 10)
