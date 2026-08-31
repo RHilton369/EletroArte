@@ -599,9 +599,9 @@ class GeradorPDFDanfe:
         pdf.set_font("Arial", 'B', 6); pdf.cell(194, 3, self._c("DADOS DO PRODUTO/SERVIÇO"), ln=True)
 
         y_tbl = 135
-        # 14 colunas conforme DANFE oficial (larguras em mm = 194mm total)
-        # 10 + 56 + 12 + 8 + 10 + 8 + 12 + 16 + 16 + 12 + 12 + 10 + 11 + 11 = 194mm
-        cw = [10, 56, 12, 8, 10, 8, 12, 16, 16, 12, 12, 10, 11, 11]
+        # 14 colunas calibradas para exatamente 194mm (X: 8 a 202)
+        # 10 + 52 + 11 + 7 + 9 + 8 + 12 + 15 + 16 + 11 + 11 + 10 + 11 + 11 = 194mm
+        cw = [10, 52, 11, 7, 9, 8, 12, 15, 16, 11, 11, 10, 11, 11]
         cl = ["CÓDIGO", self._c("DESCRIÇÃO DO PRODUTO/SERVIÇO"), "NCM/SH", "CST", "CFOP",
               "UNID.", "QTD.", "VLR. UNIT.", "VLR. TOTAL", "BC ICMS", "VLR. ICMS", "VLR. IPI", "ALÍQ.\nICMS", "ALÍQ.\nIPI"]
         pdf.set_fill_color(240, 240, 240)
@@ -623,7 +623,7 @@ class GeradorPDFDanfe:
         for item in self.itens:
             if item.get('tipo') == 'Ambiente':
                 continue
-            if y_curr > 235:
+            if y_curr > 240:
                 pdf.add_page()
                 y_curr = 10
 
@@ -633,7 +633,7 @@ class GeradorPDFDanfe:
             v_unit_str = f"{v_unit:.4f}".replace('.', ',')
             v_tot = float(item.get('valor_total', 0))
 
-            vals = [str(contador), self._c(item['descricao'][:42]), "00", "", "5933", "UN",
+            vals = [str(contador), self._c(item['descricao'][:40]), "00", "", "5933", "UN",
                     qtd_str, v_unit_str, self._f(v_tot), "", "", "", "", ""]
             aligns = ['C', 'L', 'C', 'C', 'C', 'C', 'R', 'R', 'R', 'R', 'R', 'R', 'C', 'C']
 
@@ -649,9 +649,11 @@ class GeradorPDFDanfe:
             y_curr += 5
             contador += 1
 
-        # 9. CÁLCULO DO ISSQN
-        y_iss = y_curr + 4
-        if y_iss > 245: pdf.add_page(); y_iss = 10
+        # 9. CÁLCULO DO ISSQN (Posicionado no rodapé da folha como no modelo original)
+        y_iss = max(y_curr + 4, 246)
+        if y_curr > 240:
+            pdf.add_page()
+            y_iss = 246
         
         pdf.set_xy(8, y_iss); pdf.set_font("Arial", 'B', 6); pdf.cell(194, 3, self._c("CÁLCULO DO ISSQN"), ln=True)
         y_iss_box = y_iss + 3
@@ -673,13 +675,12 @@ class GeradorPDFDanfe:
         pdf.set_xy(155, y_iss_box+1); pdf.set_font("Arial", '', 5); pdf.cell(46, 2.5, "VALOR DO ISSQN")
         pdf.set_xy(155, y_iss_box+4); pdf.set_font("Arial", 'B', 7); pdf.cell(45, 3, self._f(self.valor_issqn), align='R')
 
-        # 10. DADOS ADICIONAIS
-        y_add = y_iss_box + 12
-        if y_add > 250: pdf.add_page(); y_add = 10
+        # 10. DADOS ADICIONAIS (Ocupa o espaço restante até o final da folha)
+        y_add = y_iss_box + 11
         pdf.set_xy(8, y_add); pdf.set_font("Arial", 'B', 6); pdf.cell(194, 3, "DADOS ADICIONAIS", ln=True)
         y_add_box = y_add + 3
-        pdf.rect(8, y_add_box, 194, 18)
-        pdf.line(105, y_add_box, 105, y_add_box+18)
+        pdf.rect(8, y_add_box, 194, 26)
+        pdf.line(105, y_add_box, 105, y_add_box + 26)
         
         pdf.set_xy(9, y_add_box+1); pdf.set_font("Arial", '', 5); pdf.cell(95, 2.5, "INFORMAÇÕES COMPLEMENTARES")
         pdf.set_xy(9, y_add_box+4); pdf.set_font("Arial", '', 6.5)

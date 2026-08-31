@@ -587,10 +587,10 @@ export async function gerarPDFDanfe(dados: DadosDanfePDF): Promise<void> {
       pdf.text(lbl, 9 + i * wR3, 127.5);
     });
 
-    // 8. DADOS DO PRODUTO/SERVIÇO — 14 colunas
+    // 8. DADOS DO PRODUTO/SERVIÇO — 14 colunas calibradas para 194mm exatos
     pdf.setFontSize(6); pdf.setFont('helvetica', 'bold'); pdf.text('DADOS DO PRODUTO/SERVIÇO', 8, 134);
     let yIt = 135;
-    const cw = [10, 56, 12, 8, 10, 8, 12, 16, 16, 12, 12, 10, 11, 11];
+    const cw = [10, 52, 11, 7, 9, 8, 12, 15, 16, 11, 11, 10, 11, 11];
     const clLabels = ['CÓDIGO', 'DESCRIÇÃO DO PRODUTO/SERVIÇO', 'NCM/SH', 'CST', 'CFOP', 'UNID.', 'QTD.', 'VLR. UNIT.', 'VLR. TOTAL', 'BC ICMS', 'VLR. ICMS', 'VLR. IPI', 'ALÍQ.\nICMS', 'ALÍQ.\nIPI'];
     pdf.setFillColor(240, 240, 240);
     pdf.setFontSize(4.5); pdf.setFont('helvetica', 'bold');
@@ -613,14 +613,14 @@ export async function gerarPDFDanfe(dados: DadosDanfePDF): Promise<void> {
     let itemCod = 112;
     for (const item of dados.itens) {
       if (item.tipo === 'Ambiente') continue;
-      if (yIt > 235) pdf.addPage();
+      if (yIt > 240) pdf.addPage();
 
       const qtdNum = Number(item.quantidade) || 1;
       const qtdStr = qtdNum.toFixed(4).replace('.', ',');
       const vUnit = Number(item.valor_unitario) || 0;
       const vUnitStr = vUnit.toFixed(4).replace('.', ',');
 
-      const vals = [String(itemCod), item.descricao.substring(0, 42), '00', '', '5933', 'UN',
+      const vals = [String(itemCod), item.descricao.substring(0, 40), '00', '', '5933', 'UN',
         qtdStr, vUnitStr, formatarBRL(item.valor_total), '', '', '', '', ''];
       const aligns: Array<'center' | 'left' | 'right'> = ['center', 'left', 'center', 'center', 'center', 'center', 'right', 'right', 'right', 'right', 'right', 'right', 'center', 'center'];
 
@@ -637,9 +637,8 @@ export async function gerarPDFDanfe(dados: DadosDanfePDF): Promise<void> {
       itemCod++;
     }
 
-    // 9. CÁLCULO DO ISSQN
-    let yIss = yIt + 4;
-    if (yIss > 245) { pdf.addPage(); yIss = 10; }
+    // 9. CÁLCULO DO ISSQN (Posicionado no rodapé da folha como no modelo original)
+    const yIss = Math.max(yIt + 4, 246);
     pdf.setFontSize(6); pdf.setFont('helvetica', 'bold'); pdf.text('CÁLCULO DO ISSQN', 8, yIss);
     const yIssBox = yIss + 3;
     pdf.rect(8, yIssBox, 194, 9);
@@ -659,13 +658,12 @@ export async function gerarPDFDanfe(dados: DadosDanfePDF): Promise<void> {
     pdf.setFontSize(5); pdf.setFont('helvetica', 'normal'); pdf.text('VALOR DO ISSQN', 155, yIssBox + 3.5);
     pdf.setFontSize(7); pdf.setFont('helvetica', 'bold'); pdf.text(formatarBRL(valIssqn), 200, yIssBox + 7, { align: 'right' });
 
-    // 10. DADOS ADICIONAIS
-    let yAdd = yIssBox + 12;
-    if (yAdd > 250) { pdf.addPage(); yAdd = 10; }
+    // 10. DADOS ADICIONAIS (Ocupa o espaço restante até o final da folha)
+    const yAdd = yIssBox + 11;
     pdf.setFontSize(6); pdf.setFont('helvetica', 'bold'); pdf.text('DADOS ADICIONAIS', 8, yAdd);
     const yAddBox = yAdd + 3;
-    pdf.rect(8, yAddBox, 194, 18);
-    pdf.line(105, yAddBox, 105, yAddBox + 18);
+    pdf.rect(8, yAddBox, 194, 26);
+    pdf.line(105, yAddBox, 105, yAddBox + 26);
 
     pdf.setFontSize(5); pdf.setFont('helvetica', 'normal'); pdf.text('INFORMAÇÕES COMPLEMENTARES', 9, yAddBox + 3.5);
     pdf.setFontSize(6.5);
