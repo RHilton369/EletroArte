@@ -148,6 +148,10 @@ Este documento atua como o registro oficial das intervenções arquiteturais e m
 - **Problema:** Ao gerar o DANFE para orçamentos cujos clientes ou configurações da empresa possuíam colunas vazias (`None` no banco de dados, como `inscricao_estadual`, `inscricao_municipal`, `cpf_cnpj` ou `endereco`), o Python disparava `AttributeError: 'NoneType' object has no attribute 'replace'`.
 - **Solução Técnica:** Blindados todos os acessos a propriedades do cliente e da empresa com fallback seguro (`str(...) or ''`) antes da execução de métodos de sanitização de strings (`.replace()`, `.strip()`), garantindo que o PDF seja gerado sem falhas mesmo com dados cadastrais incompletos.
 
+### 24. Calibração da Margem Direita da Tabela e Ancoragem do Rodapé (GUI Desktop & Web)
+- **Alinhamento da Tabela (194mm):** Recalibrada a largura das 14 colunas da tabela de produtos para somar exatamente **194.0mm** (`[10, 52, 11, 7, 9, 8, 12, 15, 16, 11, 11, 10, 11, 11]`), alinhando a borda direita da última coluna (`ALÍQ. IPI`) perfeitamente à margem direita `X = 202mm`.
+- **Ancoragem Inferior (Rodapé Fixo):** Os blocos de **CÁLCULO DO ISSQN** (`Y = 246mm`) e **DADOS ADICIONAIS** (`Y = 259mm` a `288mm`, altura de 26mm) foram fixados no rodapé inferior da folha, espelhando com fidelidade absoluta a diagramação da nota oficial.
+
 ---
 
 ## 📋 Status da Auditoria de Qualidade
