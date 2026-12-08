@@ -1,6 +1,6 @@
 /**
  * Interfaces TypeScript centralizadas para o domínio do EletroArte.
- * Reflete o esquema PostgreSQL do Supabase com tipagem estrita.
+ * Reflete o esquema Oracle Cloud (OCI) compartilhado com o Desktop, com tipagem estrita.
  */
 
 export interface Cliente {

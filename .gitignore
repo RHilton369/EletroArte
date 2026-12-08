@@ -18,6 +18,8 @@ db_config.json
 # Chaves SSH, Certificados e Wallets de Conexão Nuvem (Oracle)
 Wallet_EletroArte/
 Wallet_EletroArte.zip
+# Pacote de instalação: contém a Wallet e o db_config.json (credenciais)
+EletroArte_Instalacao_Outra_Maquina.zip
 *.key
 *.key.pub
 *.pem

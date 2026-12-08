@@ -5,6 +5,11 @@ from datetime import datetime, timedelta
 from typing import Dict, List, Any, Optional
 from logger_utils import logger
 
+def _brl(valor: float) -> str:
+    """Formata valor no padrão brasileiro (1.234,56), igual ao PDF da versão Web."""
+    return f"{float(valor or 0):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
 class PDFOrcamento(FPDF):
     def __init__(self, gerador):
         super().__init__(format='A4')
@@ -189,7 +194,7 @@ class GeradorPDFOrcamento:
                 qtd = item['quantidade']
                 qtd_str = str(int(qtd)) if qtd.is_integer() else f"{qtd}"
                 pdf.cell(20, 5.5, qtd_str, border='LRB', align='C')
-                pdf.cell(30, 5.5, f"R$ {item['valor_total']:,.2f}", border='LRB', align='R', ln=True)
+                pdf.cell(30, 5.5, f"R$ {_brl(item['valor_total'])}", border='LRB', align='R', ln=True)
                 contador += 1
 
         # Linhas em branco para preencher a tabela visualmente
@@ -206,7 +211,7 @@ class GeradorPDFOrcamento:
             if pdf.get_y() > 260: pdf.add_page()
             pdf.set_font("Arial", 'I', 8)
             pdf.set_text_color(80, 80, 80)
-            pdf.cell(190, 4.5, self._c(f"* Este orçamento inclui emissão de Nota Fiscal (Alíquota de {self.aliquota_nf:.2f}%: R$ {self.valor_imposto_nf:,.2f})."), align='L', ln=True)
+            pdf.cell(190, 4.5, self._c(f"* Este orçamento inclui emissão de Nota Fiscal (Alíquota de {self.aliquota_nf:.2f}%: R$ {_brl(self.valor_imposto_nf)})."), align='L', ln=True)
             pdf.set_text_color(0, 0, 0)
 
         # Verifica se cabe o rodapé financeiro (14mm) + respiro (4mm) + assinaturas (12mm) -> até 291mm
@@ -221,19 +226,19 @@ class GeradorPDFOrcamento:
         pdf.cell(40, 6.5, "SUBTOTAL", border=1, align='C', fill=True)
         pdf.set_font("Arial", 'B', 10) # Negrito no R$ e no Valor
         pdf.cell(15, 6.5, "R$", border=1, align='C')
-        pdf.cell(70, 6.5, f"{self.subtotal:,.2f}", border=1, align='C')
+        pdf.cell(70, 6.5, _brl(self.subtotal), border=1, align='C')
         
         pdf.set_font("Arial", 'B', 10)
         pdf.cell(35, 6.5, "DESCONTO", border=1, align='C', fill=True)
         pdf.set_font("Arial", 'B', 10)
-        v_desc = f"{self.desconto:,.2f}" if self.desconto > 0 else ""
+        v_desc = _brl(self.desconto) if self.desconto > 0 else ""
         pdf.cell(30, 6.5, v_desc, border=1, align='C', ln=True)
         
         # Linha 2: ACRÉSCIMO e TOTAL
         pdf.set_font("Arial", 'B', 10)
         pdf.cell(40, 7.5, "ACRÉSCIMO", border=1, align='C', fill=True)
         pdf.set_font("Arial", 'B', 10)
-        v_acr = f"{self.acrescimo:,.2f}" if self.acrescimo > 0 else ""
+        v_acr = _brl(self.acrescimo) if self.acrescimo > 0 else ""
         pdf.cell(85, 7.5, v_acr, border=1, align='C')
         
         pdf.set_font("Arial", 'B', 10)
@@ -241,7 +246,7 @@ class GeradorPDFOrcamento:
         
         pdf.set_fill_color(255, 255, 0) # AMARELO VIBRANTE
         pdf.set_font("Arial", 'B', 12)
-        pdf.cell(30, 7.5, f"R$ {self.total:,.2f}", border=1, align='C', fill=True, ln=True)
+        pdf.cell(30, 7.5, f"R$ {_brl(self.total)}", border=1, align='C', fill=True, ln=True)
         
         # 6. ASSINATURAS
         y_atual = pdf.get_y()

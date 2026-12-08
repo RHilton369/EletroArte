@@ -1,4 +1,4 @@
-# build_exe.ps1 - Automação de Build Segura e Portátil
+﻿# build_exe.ps1 - Automação de Build Segura e Portátil
 $projectDir = $PSScriptRoot
 $distDir = Join-Path $projectDir "dist"
 $exePath = Join-Path $distDir "EletroArte.exe"
@@ -46,16 +46,21 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 
-# 3.5 Sincronização Final de Ativos e Banco
+# 3.5 Sincronização Final de Ativos, Configurações e Scripts
 Write-Host "Atualizando arquivos de dados e ativos na pasta dist..." -ForegroundColor Green
 Copy-Item $dbRoot $dbDist -Force
 if (Test-Path "$projectDir\Logo.png") { Copy-Item "$projectDir\Logo.png" "$distDir\Logo.png" -Force }
 if (Test-Path "$projectDir\icone_EletroArte.ico") { Copy-Item "$projectDir\icone_EletroArte.ico" "$distDir\icone_EletroArte.ico" -Force }
 if (Test-Path "$projectDir\db_config.json") { Copy-Item "$projectDir\db_config.json" "$distDir\db_config.json" -Force }
 if (Test-Path "$projectDir\Wallet_EletroArte") { Copy-Item "$projectDir\Wallet_EletroArte" "$distDir\Wallet_EletroArte" -Recurse -Force }
+if (Test-Path "$projectDir\Instalar_Atalho.bat") { Copy-Item "$projectDir\Instalar_Atalho.bat" "$distDir\Instalar_Atalho.bat" -Force }
+if (Test-Path "$projectDir\LEIA-ME_INSTALACAO.txt") { Copy-Item "$projectDir\LEIA-ME_INSTALACAO.txt" "$distDir\LEIA-ME_INSTALACAO.txt" -Force }
 
-# 4. Configuração de Atalho
-Write-Host "Configurando atalho na Área de Trabalho..." -ForegroundColor Green
+# Limpar logs antigos na pasta dist
+if (Test-Path "$distDir\error.log") { Remove-Item -Force "$distDir\error.log" }
+
+# 4. Configuração de Atalho na Máquina Atual
+Write-Host "Configurando atalho na Área de Trabalho local..." -ForegroundColor Green
 try {
     $WshShell = New-Object -ComObject WScript.Shell
     $Shortcut = $WshShell.CreateShortcut($shortcutPath)
@@ -65,5 +70,19 @@ try {
     $Shortcut.Save()
 } catch {}
 
+# 5. Criação do Pacote Portátil de Instalação para Outra Máquina (ZIP)
+Write-Host "Gerando pacote ZIP para instalação em outra máquina..." -ForegroundColor Yellow
+$zipOutput = Join-Path $projectDir "EletroArte_Instalacao_Outra_Maquina.zip"
+if (Test-Path $zipOutput) { Remove-Item -Force $zipOutput }
+
+try {
+    # Compacta todos os arquivos necessários da pasta dist
+    Compress-Archive -Path "$distDir\*" -DestinationPath $zipOutput -Force
+    Write-Host "[✓] Pacote ZIP gerado com sucesso: EletroArte_Instalacao_Outra_Maquina.zip" -ForegroundColor Green
+} catch {
+    Write-Host "[!] Aviso: Não foi possível gerar o ZIP automaticamente: $_" -ForegroundColor Yellow
+}
+
 Write-Host "`n=== PROCESSO CONCLUÍDO COM SUCESSO ===" -ForegroundColor Cyan
-Write-Host "Seus dados foram preservados e sincronizados.`n"
+Write-Host "Executável gerado em: dist\EletroArte.exe"
+Write-Host "Pacote para outra máquina gerado em: EletroArte_Instalacao_Outra_Maquina.zip`n"

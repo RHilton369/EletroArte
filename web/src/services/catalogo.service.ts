@@ -1,25 +1,24 @@
-import { supabase } from '@/lib/supabase';
+'use server';
+
+import { consultar, executar } from '@/lib/oracle';
 import { criarLogger } from '@/lib/logger';
 import type { ItemCatalogo } from '@/lib/types';
 
 const log = criarLogger('CatalogoService');
 
-/** Retorna todos os itens do catálogo ordenados por descrição. */
+/** Retorna todos os itens do catálogo ordenados por descrição (Oracle OCI). */
 export async function obterCatalogoCompleto(): Promise<ItemCatalogo[]> {
-  const { data, error } = await supabase
-    .from('catalogo_itens')
-    .select('id, descricao, tipo, valor_unitario')
-    .order('descricao', { ascending: true });
-
-  if (error) {
-    log.error('Falha ao obter catálogo completo', error);
+  try {
+    return await consultar<ItemCatalogo>(
+      'SELECT id, descricao, tipo, valor_unitario FROM catalogo_itens ORDER BY descricao ASC'
+    );
+  } catch (erro) {
+    log.error('Falha ao obter catálogo completo', erro);
     return [];
   }
-
-  return data ?? [];
 }
 
-/** Busca itens no catálogo filtrando por múltiplos termos (AND logic, client-side). */
+/** Busca itens no catálogo filtrando por múltiplos termos (lógica AND). */
 export async function pesquisarCatalogo(termo: string): Promise<ItemCatalogo[]> {
   const termoLimpo = termo.toLowerCase().trim();
   if (!termoLimpo) return [];
@@ -27,12 +26,9 @@ export async function pesquisarCatalogo(termo: string): Promise<ItemCatalogo[]> 
   const palavras = termoLimpo.split(/\s+/);
   const catalogo = await obterCatalogoCompleto();
 
-  // Filtro em memória para consistência com acentuação e múltiplos termos
-  const resultados = catalogo.filter((item) =>
-    palavras.every((p) => item.descricao.toLowerCase().includes(p))
-  );
-
-  return resultados.slice(0, 20);
+  return catalogo
+    .filter((item) => palavras.every((p) => item.descricao.toLowerCase().includes(p)))
+    .slice(0, 20);
 }
 
 /** Salva ou atualiza um item no catálogo. */
@@ -42,40 +38,32 @@ export async function salvarItemCatalogo(
   valor: number,
   idEdicao?: number
 ): Promise<boolean> {
-  if (idEdicao) {
-    const { error } = await supabase
-      .from('catalogo_itens')
-      .update({ descricao, tipo, valor_unitario: valor })
-      .eq('id', idEdicao);
-
-    if (error) {
-      log.error('Falha ao atualizar item no catálogo', error);
-      return false;
+  try {
+    if (idEdicao) {
+      await executar(
+        'UPDATE catalogo_itens SET descricao = :descricao, tipo = :tipo, valor_unitario = :valor WHERE id = :id',
+        { descricao, tipo, valor, id: idEdicao }
+      );
+    } else {
+      await executar(
+        'INSERT INTO catalogo_itens (descricao, tipo, valor_unitario) VALUES (:descricao, :tipo, :valor)',
+        { descricao, tipo, valor }
+      );
     }
     return true;
-  }
-
-  const { error } = await supabase
-    .from('catalogo_itens')
-    .insert({ descricao, tipo, valor_unitario: valor });
-
-  if (error) {
-    log.error('Falha ao inserir item no catálogo', error);
+  } catch (erro) {
+    log.error('Falha ao salvar item no catálogo', erro);
     return false;
   }
-  return true;
 }
 
 /** Remove permanentemente um item do catálogo. */
 export async function excluirItemCatalogo(itemId: number): Promise<boolean> {
-  const { error } = await supabase
-    .from('catalogo_itens')
-    .delete()
-    .eq('id', itemId);
-
-  if (error) {
-    log.error(`Falha ao excluir item do catálogo ID ${itemId}`, error);
+  try {
+    await executar('DELETE FROM catalogo_itens WHERE id = :id', { id: itemId });
+    return true;
+  } catch (erro) {
+    log.error(`Falha ao excluir item do catálogo ID ${itemId}`, erro);
     return false;
   }
-  return true;
 }

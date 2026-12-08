@@ -13,9 +13,9 @@ O projeto opera em **duas plataformas independentes**:
 | Plataforma | Stack | Banco de Dados | Status |
 |---|---|---|---|
 | 🖥️ **Desktop** | Python + CustomTkinter | Oracle Cloud (OCI) | ✅ Estável |
-| 🌐 **Web** | Next.js 16 + React | Supabase (PostgreSQL Nuvem) | ✅ Funcional |
+| 🌐 **Web** | Next.js 16 + React | Oracle Cloud (OCI) — mesmo banco do Desktop | ✅ Funcional |
 
-> ⚠️ **Importante**: Os dados entre Desktop e Web são independentes. Cada plataforma possui seu próprio banco.
+> ✅ **Importante**: Desktop e Web compartilham o mesmo banco Oracle Cloud (OCI). Tudo o que é gravado em um aparece no outro.
 
 ---
 
@@ -40,6 +40,15 @@ O sistema passou por uma auditoria completa de arquitetura focada em **Clean Cod
 ### ✅ Evolução v4.1 — Atualizações de Usabilidade (Ambas Plataformas):
 - [x] **Busca Dinâmica de Clientes:** Implementação de campo de pesquisa em tempo real por Nome ou Telefone na aba Clientes (Desktop com debounce de 300ms e Web com filtragem reativa em memória).
 
+### ✅ Evolução v4.2 — Web no Oracle Cloud e Paridade Desktop ↔ Web:
+- [x] **Web conectado ao OCI:** o Web deixou o Supabase e passou a ler e gravar no mesmo Oracle Cloud do Desktop, via Server Functions do Next.js (`web/src/lib/oracle.ts`). O pacote `@supabase/supabase-js` foi removido.
+- [x] **Margem (%) no Web:** campo `Margem (%)` + botão `Aplicar %`, com a mesma regra do Desktop.
+- [x] **Busca Rápida no Web:** área fixa de resultados com 10 itens visíveis, como no Desktop.
+- [x] **Resumo Financeiro do Web centralizado**, igual ao Desktop.
+- [x] **PDF do Web igual ao do Desktop:** cabeçalho da tabela sem faixa preta, 15 linhas numeradas e rodapé financeiro em negrito.
+- [x] **Formato brasileiro (`R$ 1.234,56`)** em toda a tela do Desktop e no PDF de orçamento.
+- [x] **Tela do Desktop:** botões "Adicionar" e "Inserir Título/Ambiente" sempre visíveis (inclusive com escala de 120%), descrições longas quebrando linha em vez de cortadas, e textos de dica dos campos (Desconto, Acréscimo etc.) preservados, inclusive ao abrir um orçamento do Histórico.
+
 ---
 
 ## 🛠️ Tecnologias Utilizadas
@@ -52,7 +61,7 @@ O sistema passou por uma auditoria completa de arquitetura focada em **Clean Cod
 
 ### Web
 - **Framework:** Next.js 16 (App Router + TypeScript)
-- **Backend:** Supabase (PostgreSQL + API REST)
+- **Backend:** Server Functions do Next.js + driver `oracledb` (Thin) conectando ao Oracle Cloud (OCI)
 - **PDF Engine:** jsPDF (Geração client-side)
 - **Design:** CSS puro com Design System Dark Mode Premium
 - **Logger:** Módulo estruturado com níveis semânticos
@@ -76,7 +85,7 @@ pip install customtkinter fpdf pyinstaller oracledb
 python app.py
 ```
 
-### 3. Versão Web (Next.js + Supabase)
+### 3. Versão Web (Next.js + Oracle OCI)
 ```bash
 # 1. Entrar na pasta web:
 cd web
@@ -84,11 +93,10 @@ cd web
 # 2. Instalar dependências:
 npm install
 
-# 3. Configurar variáveis de ambiente:
-# Copie .env.example para .env.local e preencha com suas credenciais Supabase
+# 3. Credenciais do banco: o Web lê o MESMO db_config.json e a pasta Wallet_EletroArte
+#    da raiz do projeto (pasta acima de /web). Para outro local, defina ELETROARTE_RAIZ.
 
-# 4. Executar o schema SQL no Supabase Dashboard:
-# Abra supabase/schema.sql no SQL Editor do seu projeto Supabase
+# 4. As tabelas são criadas automaticamente pelo Desktop (database.py) no primeiro uso.
 
 # 5. Iniciar servidor de desenvolvimento:
 npm run dev

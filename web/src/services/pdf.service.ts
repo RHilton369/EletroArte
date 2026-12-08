@@ -67,6 +67,7 @@ export async function gerarPDFOrcamento(dados: DadosPDF): Promise<void> {
       pdf.text('[ LOGO ]', 42, 22, { align: 'center' });
     }
 
+    pdf.setFont('helvetica', 'bold');
     pdf.setFontSize(12);
     pdf.setTextColor(180, 0, 0);
     pdf.text(emp.nome ?? 'NOME DA EMPRESA', 135, 13, { align: 'center' });
@@ -141,7 +142,9 @@ export async function gerarPDFOrcamento(dados: DadosPDF): Promise<void> {
       if (l.flex) {
         pdf.rect(10, l.y, 35, l.h);
         pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(l.label === 'NOME' ? 10 : 9);
         pdf.text(l.label!, 27.5, l.y + 4.5, { align: 'center' });
+        pdf.setFontSize(9);
 
         pdf.rect(45, l.y, 155, l.h);
         pdf.setFont('helvetica', 'normal');
@@ -209,18 +212,17 @@ export async function gerarPDFOrcamento(dados: DadosPDF): Promise<void> {
       pdf.setFontSize(10);
       pdf.text('ORÇAMENTO', 105, y + 4, { align: 'center' });
 
+      // O jsPDF troca a cor de preenchimento para preto após cada pdf.text() (ver AGENTS.md item 1):
+      // a cor azul precisa ser redefinida ANTES de cada retângulo, senão as colunas saem pretas.
       const yCol = y + 5.5;
-      pdf.rect(10, yCol, 15, 6.5, 'FD');
-      pdf.text('ITEM', 17.5, yCol + 4.5, { align: 'center' });
-
-      pdf.rect(25, yCol, 125, 6.5, 'FD');
-      pdf.text('DESCRIÇÃO', 87.5, yCol + 4.5, { align: 'center' });
-
-      pdf.rect(150, yCol, 20, 6.5, 'FD');
-      pdf.text('QUANT.', 160, yCol + 4.5, { align: 'center' });
-
-      pdf.rect(170, yCol, 30, 6.5, 'FD');
-      pdf.text('VALOR', 185, yCol + 4.5, { align: 'center' });
+      const colunas: Array<[number, number, string]> = [
+        [10, 15, 'ITEM'], [25, 125, 'DESCRIÇÃO'], [150, 20, 'QUANT.'], [170, 30, 'VALOR'],
+      ];
+      for (const [x, w, rotulo] of colunas) {
+        pdf.setFillColor(186, 213, 234);
+        pdf.rect(x, yCol, w, 6.5, 'FD');
+        pdf.text(rotulo, x + w / 2, yCol + 4.5, { align: 'center' });
+      }
 
       pdf.setFont('helvetica', 'normal');
       pdf.setFontSize(9);
@@ -275,6 +277,16 @@ export async function gerarPDFOrcamento(dados: DadosPDF): Promise<void> {
       yTab += 5.5;
     }
 
+    // Linhas numeradas em branco até completar 15 linhas na tabela (mesma regra do Desktop)
+    const linhasRestantes = 15 - dados.itens.length;
+    for (let i = 0; i < linhasRestantes && yTab <= 286; i++) {
+      pdf.rect(10, yTab, 15, 5.5); pdf.rect(25, yTab, 125, 5.5);
+      pdf.rect(150, yTab, 20, 5.5); pdf.rect(170, yTab, 30, 5.5);
+      pdf.text(String(contador), 17.5, yTab + 4, { align: 'center' });
+      contador++;
+      yTab += 5.5;
+    }
+
     if (dados.emitirNf) {
       if (yTab > 260) yTab = desenharCabecalhoSeguintes();
       pdf.setFont('helvetica', 'italic');
@@ -290,7 +302,7 @@ export async function gerarPDFOrcamento(dados: DadosPDF): Promise<void> {
     }
 
     pdf.setFillColor(225, 235, 245);
-    pdf.setFont('helvetica', 'normal');
+    pdf.setFont('helvetica', 'bold');
     pdf.setFontSize(10);
 
     pdf.rect(10, yTab, 40, 6.5, 'FD');
@@ -316,7 +328,7 @@ export async function gerarPDFOrcamento(dados: DadosPDF): Promise<void> {
     pdf.text('TOTAL', 152.5, yTab + 5, { align: 'center' });
     pdf.setFillColor(255, 255, 0);
     pdf.setFontSize(12);
-    pdf.setFont('helvetica', 'normal');
+    pdf.setFont('helvetica', 'bold');
     pdf.rect(170, yTab, 30, 7.5, 'FD');
     pdf.text(`R$ ${formatarBRL(dados.total)}`, 185, yTab + 5, { align: 'center' });
 

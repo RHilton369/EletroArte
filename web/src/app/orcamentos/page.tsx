@@ -65,6 +65,7 @@ export default function OrcamentosPage() {
   const [acrescimoPctStr, setAcrescimoPctStr] = useState('');
   const [emitirNf, setEmitirNf] = useState(false);
   const [aliquotaNfStr, setAliquotaNfStr] = useState('6.0');
+  const [margemPctStr, setMargemPctStr] = useState('');
 
   // Edição
   const [idEdicaoAtual, setIdEdicaoAtual] = useState<number | undefined>(undefined);
@@ -230,6 +231,34 @@ export default function OrcamentosPage() {
     setTimeout(() => setToast(null), 3000);
   }, []);
 
+  /**
+   * Aplica permanentemente a Margem (%) sobre o valor unitário de cada item (exceto Ambientes).
+   * Mesma regra do Desktop (`_aplicar_porcentagem_nos_itens`): novo = unitário × (1 + %/100),
+   * arredondado em 2 casas; valor total = quantidade × novo unitário. Aceita % negativa.
+   */
+  const aplicarMargemNosItens = useCallback(() => {
+    const txt = margemPctStr.replace(',', '.').trim();
+    if (!txt) return exibirToast('error', 'Digite o valor da porcentagem (%).');
+    const pct = Number(txt);
+    if (Number.isNaN(pct)) return exibirToast('error', 'Valor de porcentagem inválido.');
+    if (pct === 0) return exibirToast('error', 'A porcentagem não pode ser zero.');
+
+    const qtdAplicados = itens.filter((it) => it.tipo !== 'Ambiente').length;
+    if (qtdAplicados === 0) return exibirToast('error', 'Nenhum item encontrado para aplicar a porcentagem.');
+
+    const arred2 = (v: number) => Math.round(v * 100) / 100;
+    setItens((prev) =>
+      prev.map((it) => {
+        if (it.tipo === 'Ambiente') return it;
+        const novoUnit = arred2(it.valor_unitario * (1 + pct / 100));
+        return { ...it, valor_unitario: novoUnit, valor_total: arred2(it.quantidade * novoUnit) };
+      })
+    );
+    setMargemPctStr('');
+    const sinal = pct > 0 ? '+' : '';
+    exibirToast('success', `Margem de ${sinal}${pct.toFixed(2)}% aplicada em ${qtdAplicados} item(ns).`);
+  }, [margemPctStr, itens, exibirToast]);
+
   const aoBuscarCatalogo = useCallback((termo: string) => {
     setTermoBusca(termo);
     if (timerBuscaRef.current) clearTimeout(timerBuscaRef.current);
@@ -353,6 +382,7 @@ export default function OrcamentosPage() {
     setDescontoPctStr('');
     setAcrescimoStr('');
     setAcrescimoPctStr('');
+    setMargemPctStr('');
     setClienteSelecionado('Orçamento Avulso');
     setIdEdicaoAtual(undefined);
     setIdxEdicaoItem(undefined);
@@ -493,19 +523,26 @@ export default function OrcamentosPage() {
                 onChange={(e) => aoBuscarCatalogo(e.target.value)}
               />
             </div>
-            {resultadosBusca.length > 0 && (
-              <div className="search-results">
-                {resultadosBusca.map((item) => (
+            {/* Área fixa de resultados (sempre visível, como no Desktop) */}
+            <div className="search-results">
+              {resultadosBusca.length > 0 ? (
+                resultadosBusca.map((item) => (
                   <div
                     key={item.id}
                     className="search-result-item"
                     onClick={() => autocompletar(item)}
+                    title={`${item.descricao} — R$ ${formatarBRL(item.valor_unitario)}`}
                   >
-                    {item.descricao} — R$ {formatarBRL(item.valor_unitario)}
+                    <span className="search-result-desc">{item.descricao}</span>
+                    <span className="search-result-preco">R$ {formatarBRL(item.valor_unitario)}</span>
                   </div>
-                ))}
-              </div>
-            )}
+                ))
+              ) : (
+                <div className="search-results-vazio">
+                  {termoBusca.trim() ? 'Nenhum item encontrado no catálogo.' : 'Os itens pesquisados aparecem aqui.'}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Detalhes do Item */}
@@ -646,6 +683,28 @@ export default function OrcamentosPage() {
                   onChange={(e) => handleAcrescimoPctChange(e.target.value)}
                   style={{ background: 'rgba(26, 47, 29, 0.5)', borderColor: '#28A745' }}
                 />
+              </div>
+
+              {/* Margem (%) aplicada sobre o valor unitário de todos os itens (igual ao Desktop) */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '8px', marginTop: '8px' }}>
+                <input
+                  id="input-margem-pct"
+                  type="text"
+                  className="form-input"
+                  placeholder="Margem (%)"
+                  value={margemPctStr}
+                  onChange={(e) => setMargemPctStr(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') aplicarMargemNosItens(); }}
+                  style={{ borderColor: 'var(--accent-blue)' }}
+                />
+                <button
+                  id="btn-aplicar-margem"
+                  className="btn btn-primary"
+                  onClick={aplicarMargemNosItens}
+                  title="Aplica a porcentagem no valor unitário de todos os itens"
+                >
+                  Aplicar %
+                </button>
               </div>
 
               {/* Opção de Nota Fiscal */}

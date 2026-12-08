@@ -437,22 +437,52 @@ body {
 }
 
 /* === RESULTADO DE BUSCA === */
+/* Área fixa de ~10 resultados visíveis, sempre aberta (mesmo layout do Desktop) */
 .search-results {
-  max-height: 220px;
+  height: 360px;
   overflow-y: auto;
-  background: var(--bg-secondary);
+  background: #0f1e33;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  margin-top: 4px;
+  margin-top: 8px;
 }
 
+.search-results-vazio {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0 16px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+/* Uma linha por resultado: descrição com reticências à esquerda, preço fixo à direita */
 .search-result-item {
-  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px;
   cursor: pointer;
   font-size: 0.9rem;
   color: var(--text-secondary);
   border-bottom: 1px solid rgba(255, 255, 255, 0.03);
   transition: background var(--transition-fast);
+}
+
+.search-result-desc {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-result-preco {
+  flex-shrink: 0;
+  color: #A8D0E6;
+  font-weight: 600;
 }
 
 .search-result-item:hover {
@@ -484,6 +514,19 @@ body {
   font-size: 1.1rem;
   font-weight: 600;
   color: #A8D0E6;
+}
+
+/* Centralização do Resumo Financeiro (mesmo layout do Desktop) */
+.resumo-panel .resumo-label,
+.resumo-panel .resumo-valor,
+.resumo-panel .form-label {
+  text-align: center;
+}
+
+/* Campos do resumo mais compactos para o texto (ex.: "Desconto (R$)") caber inteiro */
+.resumo-panel .form-input {
+  padding: 0 8px;
+  font-size: 0.85rem;
 }
 
 .resumo-total {

@@ -7,7 +7,7 @@ from typing import Optional, Dict, List, Any
 from orcamento_misto import OrcamentoAtual
 from database import BancoDadosOrcamento
 from logger_utils import logger
-from gerador_pdf import GeradorPDFOrcamento
+from gerador_pdf import GeradorPDFOrcamento, _brl
 
 # Configurações globais de tema
 ctk.set_appearance_mode("Dark")
@@ -21,6 +21,21 @@ class AppOrcamento(ctk.CTk):
         self.geometry("1280x820")
         self.minsize(1150, 720)
         self.resizable(True, True)
+
+        # Ícone oficial da janela
+        try:
+            if getattr(sys, 'frozen', False):
+                base_dir = getattr(sys, '_MEIPASS', os.path.dirname(sys.executable))
+                icon_path = os.path.join(base_dir, "icone_EletroArte.ico")
+                if not os.path.exists(icon_path):
+                    icon_path = os.path.join(os.path.dirname(sys.executable), "icone_EletroArte.ico")
+            else:
+                icon_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "icone_EletroArte.ico")
+            
+            if os.path.exists(icon_path):
+                self.iconbitmap(icon_path)
+        except Exception as e:
+            logger.warning(f"Não foi possível carregar o ícone da janela: {e}")
 
         # Estado do Sistema
         self.orcamento_atual = OrcamentoAtual()
@@ -81,7 +96,7 @@ class AppOrcamento(ctk.CTk):
         
         # --- Destaque Busca Rápida ---
         self.frame_busca_destaque = ctk.CTkFrame(self.frame_form, fg_color=("#1a365d", "#1a365d"), corner_radius=8)
-        self.frame_busca_destaque.pack(pady=10, padx=10, fill="x")
+        # O pack deste frame é feito no FINAL do método (ver comentário "ORDEM DE EMPACOTAMENTO").
 
         ctk.CTkLabel(self.frame_busca_destaque, text="🔍 Busca Rápida no Catálogo", text_color="#F8E9A1", font=self.font_subtitulo).pack(pady=(8, 0))
         
@@ -92,11 +107,10 @@ class AppOrcamento(ctk.CTk):
         self.entrada_pesquisa.bind("<KeyRelease>", self._ao_digitar_pesquisa)
         
         self.scroll_pesquisa = ctk.CTkScrollableFrame(self.frame_busca_destaque, width=450, height=300, fg_color=("#11223b", "#11223b"))
-        self.scroll_pesquisa.pack(pady=(0, 8), padx=15, fill="x")
+        self.scroll_pesquisa.pack(pady=(0, 8), padx=15, fill="both", expand=True)
         
         # --- Destaque Detalhes do Item ---
         self.frame_detalhes_destaque = ctk.CTkFrame(self.frame_form, fg_color=("#331818", "#331818"), corner_radius=8)
-        self.frame_detalhes_destaque.pack(pady=(22, 10), padx=10, fill="x")
 
         self.lbl_adicao_ref = ctk.CTkLabel(self.frame_detalhes_destaque, text="Detalhes do Item", font=self.font_label)
         self.lbl_adicao_ref.pack(pady=(8, 0))
@@ -111,12 +125,20 @@ class AppOrcamento(ctk.CTk):
         self.entrada_valor = ctk.CTkEntry(self.frame_detalhes_destaque, placeholder_text="Preço Unitário", width=450, height=38, font=self.font_entry)
         self.entrada_valor.pack(pady=(3, 10), padx=15, fill="x")
         
-        ctk.CTkButton(self.frame_form, text="+ Adicionar ao Orçamento", font=self.font_btn, 
-                      command=self.adicionar_item_carrinho).pack(pady=8, padx=15, fill="x")
-        
-        ctk.CTkButton(self.frame_form, text="➡ Inserir Título/Ambiente (Ex: SALA)", 
-                      font=self.font_btn, fg_color="#5E35B1", hover_color="#4527A0", 
-                      command=self.adicionar_ambiente).pack(pady=(0, 10), padx=15, fill="x")
+        btn_adicionar = ctk.CTkButton(self.frame_form, text="+ Adicionar ao Orçamento", font=self.font_btn, 
+                                      command=self.adicionar_item_carrinho)
+        btn_ambiente = ctk.CTkButton(self.frame_form, text="➡ Inserir Título/Ambiente (Ex: SALA)", 
+                                     font=self.font_btn, fg_color="#5E35B1", hover_color="#4527A0", 
+                                     command=self.adicionar_ambiente)
+
+        # ORDEM DE EMPACOTAMENTO: o Tkinter corta primeiro o que foi empacotado por último.
+        # Por isso os botões e os "Detalhes do Item" são empacotados ANTES, ancorados embaixo (side="bottom"),
+        # e a Busca Rápida por último com expand=True: ela ocupa a altura que sobrar (encolhe em telas
+        # baixas ou com escala do Windows alta, cresce em telas grandes) e os botões nunca somem.
+        btn_ambiente.pack(side="bottom", pady=(0, 10), padx=15, fill="x")
+        btn_adicionar.pack(side="bottom", pady=8, padx=15, fill="x")
+        self.frame_detalhes_destaque.pack(side="bottom", pady=(12, 0), padx=10, fill="x")
+        self.frame_busca_destaque.pack(side="top", pady=10, padx=10, fill="both", expand=True)
 
         # 2. Área Central (Itens)
         frame_lista = ctk.CTkFrame(self.aba_novo)
@@ -276,7 +298,7 @@ class AppOrcamento(ctk.CTk):
         entradas = [self.form_cli_nome, self.form_cli_tel, self.form_cli_email, self.form_cli_cpf, 
                     self.form_cli_end, self.form_cli_cep, self.form_cli_bairro, self.form_cli_cidade, self.form_cli_estado]
         for entry in entradas:
-            entry.delete(0, 'end')
+            self._limpar_campo(entry)
         self.btn_salvar_cli.configure(text="Gravar Cliente", fg_color="#1F6AA5", hover_color="#144870")
         self.btn_cancelar_cli.pack_forget()
     
@@ -400,8 +422,8 @@ class AppOrcamento(ctk.CTk):
 
     def _resetar_form_cat(self) -> None:
         self.id_edicao_catalogo = None
-        self.form_cat_desc.delete(0, 'end')
-        self.form_cat_valor.delete(0, 'end')
+        self._limpar_campo(self.form_cat_desc)
+        self._limpar_campo(self.form_cat_valor)
         self.btn_salvar_cat.configure(text="Gravar Item", fg_color="#28A745", hover_color="#218838")
         self.btn_duplicar_cat.pack_forget()
         self.btn_cancelar_cat.pack_forget()
@@ -437,11 +459,11 @@ class AppOrcamento(ctk.CTk):
 
     def puxar_edicao_catalogo(self, reg: Dict[str, Any]) -> None:
         self.id_edicao_catalogo = reg['id']
-        self.form_cat_desc.delete(0, 'end'); self.form_cat_desc.insert(0, reg.get('descricao') or '')
+        self._definir_campo(self.form_cat_desc, reg.get('descricao') or '')
         self.form_cat_desc.icursor('end') # Posiciona cursor no final
         self.form_cat_desc.focus_set()    # Dá foco ao campo
         self.form_cat_tipo.set(reg.get('tipo') or '')
-        self.form_cat_valor.delete(0, 'end'); self.form_cat_valor.insert(0, str(reg.get('valor_unitario') or '0.00'))
+        self._definir_campo(self.form_cat_valor, str(reg.get('valor_unitario') or '0.00'))
         self.btn_salvar_cat.configure(text="Salvar Alteração", fg_color="#C46045", hover_color="#A3462D")
         self.btn_duplicar_cat.pack(pady=(0, 10), padx=15, fill="x")
         self.btn_cancelar_cat.pack(pady=5, padx=15, fill="x")
@@ -467,7 +489,7 @@ class AppOrcamento(ctk.CTk):
             
             ctk.CTkButton(card, text="✕", fg_color="#990000", width=40, height=32, font=self.font_btn, command=lambda r=reg: self.excluir_catalogo(r['id'])).pack(side="right", padx=(5, 10), pady=6)
             ctk.CTkButton(card, text="✏️", fg_color="#1F6AA5", width=40, height=32, font=self.font_btn, command=lambda r=reg: self.puxar_edicao_catalogo(r)).pack(side="right", padx=(5, 5), pady=6)
-            ctk.CTkLabel(card, text=f"R$ {reg['valor_unitario']:,.2f}", font=self.font_subtitulo, text_color="#A8D0E6").pack(side="right", padx=15)
+            ctk.CTkLabel(card, text=f"R$ {_brl(reg['valor_unitario'])}", font=self.font_subtitulo, text_color="#A8D0E6").pack(side="right", padx=15)
 
     def _construir_aba_empresa(self) -> None:
         """Configurações da Folha Timbrada e Nota Fiscal."""
@@ -500,15 +522,15 @@ class AppOrcamento(ctk.CTk):
     def _recarregar_dados_empresa(self) -> None:
         dados = self.db.obter_dados_empresa()
         if dados:
-            self.form_emp_nome.delete(0, 'end'); self.form_emp_nome.insert(0, dados.get('nome') or '')
-            self.form_emp_cnpj.delete(0, 'end'); self.form_emp_cnpj.insert(0, dados.get('cnpj') or '')
-            self.form_emp_e1.delete(0, 'end'); self.form_emp_e1.insert(0, dados.get('end_linha1') or '')
-            self.form_emp_e2.delete(0, 'end'); self.form_emp_e2.insert(0, dados.get('end_linha2') or '')
-            self.form_emp_tel.delete(0, 'end'); self.form_emp_tel.insert(0, dados.get('telefone') or '')
-            self.form_emp_email.delete(0, 'end'); self.form_emp_email.insert(0, dados.get('email') or '')
-            self.form_emp_im.delete(0, 'end'); self.form_emp_im.insert(0, dados.get('inscricao_municipal') or '')
-            self.form_emp_ie.delete(0, 'end'); self.form_emp_ie.insert(0, dados.get('inscricao_estadual') or '')
-            self.form_emp_aliq.delete(0, 'end'); self.form_emp_aliq.insert(0, str(dados.get('aliquota_padrao_nf') or '6.0'))
+            self._definir_campo(self.form_emp_nome, dados.get('nome') or '')
+            self._definir_campo(self.form_emp_cnpj, dados.get('cnpj') or '')
+            self._definir_campo(self.form_emp_e1, dados.get('end_linha1') or '')
+            self._definir_campo(self.form_emp_e2, dados.get('end_linha2') or '')
+            self._definir_campo(self.form_emp_tel, dados.get('telefone') or '')
+            self._definir_campo(self.form_emp_email, dados.get('email') or '')
+            self._definir_campo(self.form_emp_im, dados.get('inscricao_municipal') or '')
+            self._definir_campo(self.form_emp_ie, dados.get('inscricao_estadual') or '')
+            self._definir_campo(self.form_emp_aliq, str(dados.get('aliquota_padrao_nf') or '6.0'))
 
     def salvar_aba_empresa(self) -> None:
         try: aliq = float(self.form_emp_aliq.get().replace(",", ".").strip() or "6.0")
@@ -606,7 +628,7 @@ class AppOrcamento(ctk.CTk):
         if len(termo) < 2: return
         resultados = self.db.pesquisar_catalogo(termo)
         for reg in resultados:
-            lbl = ctk.CTkLabel(self.scroll_pesquisa, text=f"  {reg['descricao']} - R$ {reg['valor_unitario']:.2f}",
+            lbl = ctk.CTkLabel(self.scroll_pesquisa, text=f"  {reg['descricao']} - R$ {_brl(reg['valor_unitario'])}",
                 anchor="w", justify="left", fg_color="#3a3a3a", text_color="#DDDDDD", 
                 font=self.font_pesquisa, height=28, corner_radius=2)
             lbl.pack(fill="x", pady=1, padx=5)
@@ -628,9 +650,9 @@ class AppOrcamento(ctk.CTk):
                 lbl._label.bind("<Leave>", on_leave)
             
     def autocompletar_formulario(self, registro: Dict[str, Any]) -> None:
-        self.entrada_desc.delete(0, 'end'); self.entrada_desc.insert(0, registro["descricao"])
+        self._definir_campo(self.entrada_desc, registro["descricao"])
         self.entrada_tipo.set(registro["tipo"])
-        self.entrada_valor.delete(0, 'end'); self.entrada_valor.insert(0, str(registro["valor_unitario"]))
+        self._definir_campo(self.entrada_valor, str(registro["valor_unitario"]))
         self.entrada_qtd.focus_set()
 
     def adicionar_ambiente(self) -> None:
@@ -645,7 +667,7 @@ class AppOrcamento(ctk.CTk):
             self.orcamento_atual.adicionar_item(desc, "Ambiente", 0, 0)
             
         self.atualizar_visualizacao_carrinho()
-        self.entrada_desc.delete(0, 'end')
+        self._limpar_campo(self.entrada_desc)
 
     def _obter_posicao_insercao_ambiente(self) -> int:
         """Localiza a posição correta para inserir um novo item.
@@ -716,21 +738,21 @@ class AppOrcamento(ctk.CTk):
             self.orcamento_atual.inserir_item(posicao, desc, tipo_combo, qtd, val)
 
         self.atualizar_visualizacao_carrinho()
-        self.entrada_desc.delete(0, 'end'); self.entrada_qtd.delete(0, 'end'); 
-        self.entrada_valor.delete(0, 'end'); self.entrada_pesquisa.delete(0, 'end')
+        self._limpar_campo(self.entrada_desc); self._limpar_campo(self.entrada_qtd); 
+        self._limpar_campo(self.entrada_valor); self._limpar_campo(self.entrada_pesquisa)
         for w in self.scroll_pesquisa.winfo_children(): w.destroy()
         self.entrada_pesquisa.focus_set()
 
     def reidratar_orcamento_antigo(self, id_bd: int, nome_cliente: str, desc: float = 0.0, acres: float = 0.0, emitir_nf: bool = False, aliquota_nf: float = 6.0) -> None:
         self.orcamento_atual.carregar_lista_externa(self.db.obter_itens_do_orcamento(id_bd))
         
-        self.entrada_desconto.delete(0, 'end')
+        self._limpar_campo(self.entrada_desconto)
         if desc > 0: self.entrada_desconto.insert(0, str(desc))
-        self.entrada_acrescimo.delete(0, 'end')
+        self._limpar_campo(self.entrada_acrescimo)
         if acres > 0: self.entrada_acrescimo.insert(0, str(acres))
         
         self.chk_emitir_nf_var.set(emitir_nf)
-        self.entrada_aliquota_nf.delete(0, 'end')
+        self._limpar_campo(self.entrada_aliquota_nf)
         self.entrada_aliquota_nf.insert(0, str(aliquota_nf))
 
         self.atualizar_visualizacao_carrinho()
@@ -782,7 +804,7 @@ class AppOrcamento(ctk.CTk):
     def puxar_item_para_edicao(self, index: int) -> None:
         if not (0 <= index < len(self.orcamento_atual.itens)): return
         item = self.orcamento_atual.itens[index]
-        self.entrada_desc.delete(0, 'end'); self.entrada_desc.insert(0, item['descricao'])
+        self._definir_campo(self.entrada_desc, item['descricao'])
         self.idx_edicao_item = index
 
         if item['tipo'] == "Ambiente":
@@ -792,10 +814,42 @@ class AppOrcamento(ctk.CTk):
 
         self.entrada_tipo.set(item['tipo'])
         qtd = item['quantidade']
-        self.entrada_qtd.delete(0, 'end'); self.entrada_qtd.insert(0, str(int(qtd) if qtd.is_integer() else qtd))
-        self.entrada_valor.delete(0, 'end'); self.entrada_valor.insert(0, str(item['valor_unitario']))
+        self._definir_campo(self.entrada_qtd, str(int(qtd) if qtd.is_integer() else qtd))
+        self._definir_campo(self.entrada_valor, str(item['valor_unitario']))
         self.lbl_adicao_ref.configure(text=f"✏️ Editando Item #{index + 1} (posição mantida)")
         self.entrada_qtd.focus_set()
+
+    @staticmethod
+    def _limpar_campo(campo: ctk.CTkEntry) -> None:
+        """Limpa um CTkEntry sem apagar o texto de dica (placeholder).
+
+        O CTkEntry.get() devolve "" enquanto a dica está visível; só apagamos quando há texto digitado.
+        Chamar delete() com a dica visível apagava a própria dica (ex.: "Desconto (%)" sumia).
+        """
+        if campo.get():
+            campo.delete(0, 'end')
+            # Sem foco no campo, a dica só voltaria ao sair dele; reativa já.
+            if campo.focus_get() is not campo._entry:
+                campo._activate_placeholder()
+
+    def _definir_campo(self, campo: ctk.CTkEntry, texto: Any) -> None:
+        """Substitui o conteúdo de um CTkEntry preservando a dica (placeholder) quando o texto é vazio."""
+        self._limpar_campo(campo)
+        texto = "" if texto is None else str(texto)
+        if texto:
+            campo.insert(0, texto)
+
+    def _ajustar_quebra_descricao(self, label: ctk.CTkLabel) -> None:
+        """Define o wraplength da descrição conforme a largura disponível (convertida da escala do Windows).
+
+        Usa a largura do CTkLabel externo (definida pelo pack, independente do texto) e guarda o último
+        valor aplicado, evitando um ciclo infinito de reajustes entre largura e quebra de linha.
+        """
+        escala = ctk.ScalingTracker.get_widget_scaling(label)
+        nova = max(80, int((label.winfo_width() - 10) / escala))
+        if getattr(label, "_quebra_atual", None) != nova:
+            label._quebra_atual = nova
+            label.configure(wraplength=nova)
 
     def atualizar_visualizacao_carrinho(self) -> None:
         for w in self.scroll_carrinho.winfo_children(): w.destroy()
@@ -811,9 +865,7 @@ class AppOrcamento(ctk.CTk):
                 lbl_txt = f"{marcador}[ {item['descricao']} ]"
             else:
                 lbl_txt = f"{item['quantidade']}x | {item['descricao']}\n{item['tipo']}"
-                
-            ctk.CTkLabel(card, text=lbl_txt, justify="left", anchor="w", font=ctk.CTkFont(size=16, weight="bold") if item['tipo'] == "Ambiente" else self.font_label).pack(side="left", fill="x", expand=True, padx=15, pady=8)
-            
+
             # Botões de controle à direita (ordem: Excluir, Editar, Descer, Subir, Ações Específicas)
             ctk.CTkButton(card, text="✕", fg_color="#990000", hover_color="#FF3333", width=35, height=30, font=self.font_btn, command=lambda i=idx: self.remover_idx_carrinho(i)).pack(side="right", padx=(5, 10), pady=10)
             ctk.CTkButton(card, text="✏️", fg_color="#1F6AA5", hover_color="#144870", width=35, height=30, font=self.font_btn, command=lambda i=idx: self.puxar_item_para_edicao(i)).pack(side="right", padx=(5, 5), pady=10)
@@ -832,7 +884,15 @@ class AppOrcamento(ctk.CTk):
                 ctk.CTkButton(card, text=btn_texto, fg_color=btn_cor, hover_color=btn_hover, width=95, height=30, font=self.font_btn, command=lambda nome=item['descricao']: self.definir_ambiente_ativo(nome)).pack(side="right", padx=10, pady=10)
             
             if item['tipo'] != "Ambiente":
-                ctk.CTkLabel(card, text=f"R$ {item['valor_total']:,.2f}", font=ctk.CTkFont(size=16, weight="bold"), text_color="#A8D0E6").pack(side="right", padx=15)
+                ctk.CTkLabel(card, text=f"R$ {_brl(item['valor_total'])}", font=ctk.CTkFont(size=16, weight="bold"), text_color="#A8D0E6").pack(side="right", padx=15)
+
+            # A descrição é empacotada POR ÚLTIMO: o Tkinter reserva primeiro o espaço dos botões e do valor,
+            # e a descrição ocupa apenas o que sobrar. Assim o valor (R$) nunca é cortado em linhas longas.
+            lbl_desc = ctk.CTkLabel(card, text=lbl_txt, justify="left", anchor="w", font=ctk.CTkFont(size=16, weight="bold") if item['tipo'] == "Ambiente" else self.font_label)
+            lbl_desc.pack(side="left", fill="x", expand=True, padx=15, pady=8)
+            # Nomes longos quebram em mais linhas em vez de serem cortados no meio da palavra:
+            # o limite de quebra acompanha a largura real que sobrou para a descrição.
+            lbl_desc.bind("<Configure>", lambda e, l=lbl_desc: self._ajustar_quebra_descricao(l))
 
         self._recalcular_campos_porcentagem()
         self._ao_alterar_financeiro()
@@ -847,16 +907,16 @@ class AppOrcamento(ctk.CTk):
     def _ao_alterar_financeiro(self, event: Any = None) -> None:
         d, a = self.get_valores_ajuste()
         r = self.orcamento_atual.obter_resumo(desconto=d, acrescimo=a)
-        self.lbl_mao_obra.configure(text=f"Mão de Obra:\nR$ {r['total_mao_de_obra']:,.2f}")
-        self.lbl_material.configure(text=f"Material:\nR$ {r['total_materiais']:,.2f}")
-        self.lbl_total_geral.configure(text=f"TOTAL:\nR$ {r['total_geral']:,.2f}")
+        self.lbl_mao_obra.configure(text=f"Mão de Obra:\nR$ {_brl(r['total_mao_de_obra'])}")
+        self.lbl_material.configure(text=f"Material:\nR$ {_brl(r['total_materiais'])}")
+        self.lbl_total_geral.configure(text=f"TOTAL:\nR$ {_brl(r['total_geral'])}")
 
         if hasattr(self, 'chk_emitir_nf_var') and self.chk_emitir_nf_var.get():
             subtotal = r['subtotal']
             try: aliq = float(self.entrada_aliquota_nf.get().replace(",", ".").strip() or "6.0")
             except: aliq = 6.0
             imposto = (subtotal * aliq) / 100.0
-            self.lbl_imposto_nf.configure(text=f"Imposto NF ({aliq:.1f}%): R$ {imposto:,.2f}")
+            self.lbl_imposto_nf.configure(text=f"Imposto NF ({aliq:.1f}%): R$ {_brl(imposto)}")
         elif hasattr(self, 'lbl_imposto_nf'):
             self.lbl_imposto_nf.configure(text="")
 
@@ -874,14 +934,14 @@ class AppOrcamento(ctk.CTk):
                     if subtotal > 0 and val > 0:
                         pct = (val / subtotal) * 100
                         pct_str = f"{pct:.2f}".rstrip('0').rstrip('.') if pct != int(pct) else f"{int(pct)}"
-                        self.entrada_desconto_pct.delete(0, 'end')
+                        self._limpar_campo(self.entrada_desconto_pct)
                         self.entrada_desconto_pct.insert(0, pct_str)
                     elif val == 0:
-                        self.entrada_desconto_pct.delete(0, 'end')
+                        self._limpar_campo(self.entrada_desconto_pct)
                 except ValueError:
                     pass
             else:
-                self.entrada_desconto_pct.delete(0, 'end')
+                self._limpar_campo(self.entrada_desconto_pct)
         finally:
             self._bloqueio_sync_financeiro = False
         self._ao_alterar_financeiro()
@@ -900,14 +960,14 @@ class AppOrcamento(ctk.CTk):
                     if subtotal > 0 and pct > 0:
                         val = (subtotal * pct) / 100
                         val_str = f"{val:.2f}".rstrip('0').rstrip('.') if val != int(val) else f"{int(val)}"
-                        self.entrada_desconto.delete(0, 'end')
+                        self._limpar_campo(self.entrada_desconto)
                         self.entrada_desconto.insert(0, val_str)
                     elif pct == 0:
-                        self.entrada_desconto.delete(0, 'end')
+                        self._limpar_campo(self.entrada_desconto)
                 except ValueError:
                     pass
             else:
-                self.entrada_desconto.delete(0, 'end')
+                self._limpar_campo(self.entrada_desconto)
         finally:
             self._bloqueio_sync_financeiro = False
         self._ao_alterar_financeiro()
@@ -926,14 +986,14 @@ class AppOrcamento(ctk.CTk):
                     if subtotal > 0 and val > 0:
                         pct = (val / subtotal) * 100
                         pct_str = f"{pct:.2f}".rstrip('0').rstrip('.') if pct != int(pct) else f"{int(pct)}"
-                        self.entrada_acrescimo_pct.delete(0, 'end')
+                        self._limpar_campo(self.entrada_acrescimo_pct)
                         self.entrada_acrescimo_pct.insert(0, pct_str)
                     elif val == 0:
-                        self.entrada_acrescimo_pct.delete(0, 'end')
+                        self._limpar_campo(self.entrada_acrescimo_pct)
                 except ValueError:
                     pass
             else:
-                self.entrada_acrescimo_pct.delete(0, 'end')
+                self._limpar_campo(self.entrada_acrescimo_pct)
         finally:
             self._bloqueio_sync_financeiro = False
         self._ao_alterar_financeiro()
@@ -952,14 +1012,14 @@ class AppOrcamento(ctk.CTk):
                     if subtotal > 0 and pct > 0:
                         val = (subtotal * pct) / 100
                         val_str = f"{val:.2f}".rstrip('0').rstrip('.') if val != int(val) else f"{int(val)}"
-                        self.entrada_acrescimo.delete(0, 'end')
+                        self._limpar_campo(self.entrada_acrescimo)
                         self.entrada_acrescimo.insert(0, val_str)
                     elif pct == 0:
-                        self.entrada_acrescimo.delete(0, 'end')
+                        self._limpar_campo(self.entrada_acrescimo)
                 except ValueError:
                     pass
             else:
-                self.entrada_acrescimo.delete(0, 'end')
+                self._limpar_campo(self.entrada_acrescimo)
         finally:
             self._bloqueio_sync_financeiro = False
         self._ao_alterar_financeiro()
@@ -979,14 +1039,14 @@ class AppOrcamento(ctk.CTk):
                     if subtotal > 0 and d_val > 0:
                         pct_d = (d_val / subtotal) * 100
                         pct_d_str = f"{pct_d:.2f}".rstrip('0').rstrip('.') if pct_d != int(pct_d) else f"{int(pct_d)}"
-                        self.entrada_desconto_pct.delete(0, 'end')
+                        self._limpar_campo(self.entrada_desconto_pct)
                         self.entrada_desconto_pct.insert(0, pct_d_str)
                     elif d_val == 0:
-                        self.entrada_desconto_pct.delete(0, 'end')
+                        self._limpar_campo(self.entrada_desconto_pct)
                 except ValueError:
                     pass
             else:
-                self.entrada_desconto_pct.delete(0, 'end')
+                self._limpar_campo(self.entrada_desconto_pct)
 
             # Acréscimo
             txt_a = self.entrada_acrescimo.get().replace(",", ".").strip()
@@ -996,14 +1056,14 @@ class AppOrcamento(ctk.CTk):
                     if subtotal > 0 and a_val > 0:
                         pct_a = (a_val / subtotal) * 100
                         pct_a_str = f"{pct_a:.2f}".rstrip('0').rstrip('.') if pct_a != int(pct_a) else f"{int(pct_a)}"
-                        self.entrada_acrescimo_pct.delete(0, 'end')
+                        self._limpar_campo(self.entrada_acrescimo_pct)
                         self.entrada_acrescimo_pct.insert(0, pct_a_str)
                     elif a_val == 0:
-                        self.entrada_acrescimo_pct.delete(0, 'end')
+                        self._limpar_campo(self.entrada_acrescimo_pct)
                 except ValueError:
                     pass
             else:
-                self.entrada_acrescimo_pct.delete(0, 'end')
+                self._limpar_campo(self.entrada_acrescimo_pct)
         finally:
             self._bloqueio_sync_financeiro = False
 
@@ -1033,7 +1093,7 @@ class AppOrcamento(ctk.CTk):
         if qtd_aplicados > 0:
             self.orcamento_atual._recalcular_totais()
             self.atualizar_visualizacao_carrinho()
-            self.entrada_porcentagem.delete(0, 'end')
+            self._limpar_campo(self.entrada_porcentagem)
             sinal = "+" if pct > 0 else ""
             messagebox.showinfo("Aplicado", f"Margem de {sinal}{pct:.2f}% aplicada em {qtd_aplicados} item(ns).")
         else:
@@ -1041,9 +1101,9 @@ class AppOrcamento(ctk.CTk):
 
     def limpar_sessao(self) -> None:
         self.orcamento_atual.limpar()
-        self.entrada_desconto.delete(0, 'end'); self.entrada_desconto_pct.delete(0, 'end')
-        self.entrada_acrescimo.delete(0, 'end'); self.entrada_acrescimo_pct.delete(0, 'end')
-        self.entrada_porcentagem.delete(0, 'end')
+        self._limpar_campo(self.entrada_desconto); self._limpar_campo(self.entrada_desconto_pct)
+        self._limpar_campo(self.entrada_acrescimo); self._limpar_campo(self.entrada_acrescimo_pct)
+        self._limpar_campo(self.entrada_porcentagem)
         if hasattr(self, 'chk_emitir_nf_var'): self.chk_emitir_nf_var.set(False)
         if hasattr(self, 'lbl_imposto_nf'): self.lbl_imposto_nf.configure(text="")
         self.atualizar_visualizacao_carrinho(); self.entrada_cliente.set("Orçamento Avulso")
@@ -1236,7 +1296,7 @@ class AppOrcamento(ctk.CTk):
             ctk.CTkButton(card, text="✕", fg_color="#990000", hover_color="#FF3333", width=40, height=35, font=self.font_btn, command=lambda r=reg: self.excluir_historico(r['id'])).pack(side="right", padx=(5, 15), pady=8)
             ctk.CTkButton(card, text="📄 DANFE", fg_color="#1E3A8A", hover_color="#1D4ED8", width=75, height=35, font=self.font_btn, command=lambda r=reg: self.gerar_danfe_pdf_historico(r['id'], r['arquivo'])).pack(side="right", padx=5, pady=8)
             ctk.CTkButton(card, text="✏️", fg_color="#6c757d", hover_color="#5a6268", width=40, height=35, font=self.font_btn, command=lambda r=reg: self.reidratar_orcamento_antigo(r['id'], r['arquivo'], float(r.get('desconto') or 0), float(r.get('acrescimo') or 0), bool(r.get('emitir_nf')), float(r.get('aliquota_nf') or 6.0))).pack(side="right", padx=5, pady=8)
-            ctk.CTkLabel(card, text=f"R$ {reg['total']:,.2f}", font=self.font_subtitulo, text_color="#A8D0E6").pack(side="right", padx=15, pady=8)
+            ctk.CTkLabel(card, text=f"R$ {_brl(reg['total'])}", font=self.font_subtitulo, text_color="#A8D0E6").pack(side="right", padx=15, pady=8)
             
             # Dropdown de Forma de Pagamento
             combo_pag = ctk.CTkComboBox(card, values=["Pendente", "Pix", "Pix Parcelado", "Dinheiro", "Cartão de Crédito", "Cartão de Débito", "Boleto"], width=145, height=35, font=self.font_pesquisa)
